@@ -49,6 +49,10 @@ const getChosung = (str) => {
   return result;
 };
 
+// 사이드바 성격 그룹 표시 순서 (목록에 없는 성격은 맨 뒤)
+const TYPE_ORDER = ['공명', '순수', '냉정', '광기', '활발', '우울'];
+const typeRank = (t) => (TYPE_ORDER.includes(t) ? TYPE_ORDER.indexOf(t) : TYPE_ORDER.length);
+
 const TYPE_COLORS = {
   '냉정': '#2563eb', '광기': '#dc2626', '활발': '#eab308', '우울': '#9333ea', '순수': '#16a34a', '기타': '#78716c',
   '공명': 'linear-gradient(90deg, #ffadad, #ffd6a5, #fdffb6, #caffbf, #9bf6ff, #a0c4ff, #bdb2ff, #ffc6ff)'
@@ -167,7 +171,7 @@ function App() {
           }
         }
         const finalGroups = {};
-        Object.keys(groups).sort().forEach(t => finalGroups[t] = Array.from(groups[t]).sort());
+        Object.keys(groups).sort((a, b) => typeRank(a) - typeRank(b) || a.localeCompare(b)).forEach(t => finalGroups[t] = Array.from(groups[t]).sort());
         setCharGroups(finalGroups);
         setData(refined);
         setLoadError(false);
