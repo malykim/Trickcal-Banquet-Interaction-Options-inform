@@ -11,7 +11,7 @@
 
 const CONFIG = {
   LIST_SHEET: '시트 5',               // 사도 목록 탭 (A 이름 | B 성급 | C 성격, 헤더 없음)
-  SOURCE_SHEET: '연회장 대사 작업용',   // 기존 대사 탭 (A 사도명 | B 대사 | C 선택지 | D 호감도 | E 성격)
+  SOURCE_SHEET: '연회장 대사 및 호감도', // 기존 대사 탭 (A 사도명 | B 대사 | C 선택지 | D 호감도 | E 성격)
   OUTPUT_SHEET: '대사(간소화)',         // 생성할 간소화 탭
   ROWS_PER_APOSTLE: 20,               // 사도당 최소 행 수 (빈 입력칸 포함)
 };
@@ -146,6 +146,7 @@ function buildSimplifiedSheet() {
 
     const rows = [OUTPUT_HEADER];
     const colors = [[null, null, null, null]];
+    const boundaryRanges = []; // 사도 마지막 행 (굵은 아래 테두리)
     const emptyApostles = [];
     const multiAnswer = [];
 
@@ -153,26 +154,31 @@ function buildSimplifiedSheet() {
       const questions = dialogues.get(a.name) || [];
       if (!questions.length) emptyApostles.push(a.name);
       let count = 0;
+      // 사도명·성격은 사도 첫 행에만 기입
+      const label = () => (count === 0 ? [a.name, a.type] : ['', '']);
       for (const q of questions) {
         const answers = q.answers.length ? q.answers : [''];
         const color = answers.length > 1 ? WARN_COLOR : null;
         if (answers.length > 1) multiAnswer.push(`${a.name}: ${q.question}`);
         for (const ans of answers) {
-          rows.push([a.name, a.type, q.question, ans]);
+          rows.push([...label(), q.question, ans]);
           colors.push([color, color, color, color]);
           count++;
         }
       }
       // 입력칸: 최소 행 수까지 빈 질문 행 추가
       for (; count < CONFIG.ROWS_PER_APOSTLE; count++) {
-        rows.push([a.name, a.type, '', '']);
+        rows.push([...label(), '', '']);
         colors.push([null, null, null, null]);
       }
+      boundaryRanges.push(`A${rows.length}:D${rows.length}`);
     }
 
     out.getRange(1, 1, rows.length, OUTPUT_HEADER.length).setValues(rows);
     out.getRange(1, 1, colors.length, OUTPUT_HEADER.length).setBackgrounds(colors);
     out.getRange(1, 1, 1, OUTPUT_HEADER.length).setFontWeight('bold');
+    out.getRangeList(boundaryRanges)
+      .setBorder(null, null, true, null, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_THICK);
     out.setFrozenRows(1);
 
     const listed = new Set(apostles.map((a) => a.name));
