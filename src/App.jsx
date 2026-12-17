@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Papa from 'papaparse';
 import { User, RefreshCcw, ChevronLeft, Type } from 'lucide-react';
 
-const QUESTION_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQw9qbxyj6z7z88VGTMXOtXMFU09MuE3U7ekxOToeA9axoovVZLHrJMEIQcz30rWHqLUVlToyOYvQBl/pub?gid=239825276&single=true&output=csv';
+const QUESTION_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQw9qbxyj6z7z88VGTMXOtXMFU09MuE3U7ekxOToeA9axoovVZLHrJMEIQcz30rWHqLUVlToyOYvQBl/pub?gid=60685188&single=true&output=csv';
 
 // 한글 자음/모음 분해 함수
 const decomposeHangul = (str) => {
@@ -118,29 +118,33 @@ function App() {
         download: true, header: false, skipEmptyLines: 'greedy',
         complete: (results) => {
           const rows = results.data;
-          let currentName = ""; let currentType = "기타"; let lastQuestion = "";
+          // 정리본 형식: A 사도명 | B 성격 | C 질문 | D 3점 답 (사도명·성격은 사도 첫 행에만 기입)
+          let currentName = ""; let currentType = "기타";
           const refined = []; const groups = {};
           
           for (let i = 1; i < rows.length; i++) {
             const row = rows[i];
             if (!row || row.length < 2) continue;
-            if (row[0]?.trim()) currentName = row[0].trim();
-            if (row[4]?.trim()) currentType = row[4].trim();
-            if (row[1]?.trim()) lastQuestion = row[1].trim();
+            if (row[0]?.trim()) {
+              currentName = row[0].trim();
+              currentType = row[1]?.trim() || "기타";
+            }
+            const question = row[2]?.trim();
+            const answer = row[3]?.trim();
             
             if (currentName) {
               if (!groups[currentType]) groups[currentType] = new Set();
               groups[currentType].add(currentName);
             }
-            if (row[3]?.trim() === "3" && lastQuestion && row[2]?.trim() && currentName) {
+            if (currentName && question && answer) {
               // 🚀 속도 최적화: 데이터를 불러올 때 미리 자모 분해 & 초성을 계산해 둠!
               refined.push({ 
                 charName: currentName, 
-                question: lastQuestion, 
-                answer: row[2].trim(), 
+                question, 
+                answer, 
                 type: currentType,
-                decomposedQ: decomposeHangul(lastQuestion.toLowerCase()),
-                chosungQ: getChosung(lastQuestion.toLowerCase())
+                decomposedQ: decomposeHangul(question.toLowerCase()),
+                chosungQ: getChosung(question.toLowerCase())
               });
             }
           }
