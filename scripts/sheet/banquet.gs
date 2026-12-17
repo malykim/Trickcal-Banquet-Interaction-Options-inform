@@ -10,8 +10,8 @@
  */
 
 const CONFIG = {
-  LIST_SHEET: '시트 5',               // 사도 목록 탭 (A 이름 | B 성급 | C 성격, 헤더 없음)
-  DIALOGUE_SHEET: '대사(간소화)',       // 간소화 대사 탭 (A 사도명 | B 성격 | C 질문 | D 3점 답)
+  LIST_SHEET: '사도 목록',            // 사도 목록 탭 (A 이름 | B 성급 | C 성격, 헤더 없음)
+  DIALOGUE_SHEET: '연회장 대사 정리본', // 간소화 대사 탭 (A 사도명 | B 성격 | C 질문 | D 3점 답)
   COMMUNITY_SPREADSHEET_ID: '1VZ9t_ModMFTI4J9jwyXARLqi5PUUmJEbdPOtRR0jhWw', // 잡지식 시트
   COMMUNITY_TAB: (type) => `연회장 대사 및 호감도 (${type})`,            // 잡지식 성격별 탭 이름
   COMMUNITY_TYPE_MAP: { '공명': '순수' }, // 잡지식에 탭이 없는 성격 → 대신 찾을 탭
@@ -20,7 +20,16 @@ const CONFIG = {
 
 const TYPE_ORDER = ['공명', '순수', '냉정', '광기', '활발', '우울'];
 const GRADE_ORDER = ['엘다인', '3성', '2,1성'];
-const WARN_COLOR = '#fff59d';
+const WARN_COLOR = '#e0e0e0';     // 3점 답 2개 이상 (C:D열)
+const COMPLETE_COLOR = '#ffb74d'; // 질문·3점 답 모두 채워진 사도 (A열)
+const TYPE_COLORS = {             // 성격 색 (B열)
+  '광기': '#f8b4b4',
+  '활발': '#fde68a',
+  '냉정': '#bfdbfe',
+  '우울': '#ddd6fe',
+  '순수': '#bbf7d0',
+  '공명': '#ffffff',
+};
 
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -187,7 +196,7 @@ function buildApostleBlock_(apostle, questions) {
     const color = answers.length > 1 ? WARN_COLOR : null;
     for (const ans of answers) {
       rows.push(['', '', q.question, ans]);
-      colors.push([color, color, color, color]);
+      colors.push([null, null, color, color]);
     }
   }
   while (rows.length < CONFIG.ROWS_PER_APOSTLE) {
@@ -247,6 +256,7 @@ function addApostle(rawName, rawType, rawGrade) {
     block.setBorder(false, false, false, false, false, false);
     sheet.getRange(insertAt + rows.length - 1, 1, 1, 4)
       .setBorder(null, null, true, null, null, null, '#000000', SpreadsheetApp.BorderStyle.SOLID_THICK);
+    applyColors_(sheet);
 
     const filled = rows.filter((r) => r[3]).length;
     const report = [`추가 완료: ${apostle.name} (${apostle.type} / ${apostle.grade})`, `대사 탭 ${insertAt}행부터 ${rows.length}행`];
@@ -257,6 +267,21 @@ function addApostle(rawName, rawType, rawGrade) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- 색 표시 ----------
+
+/** A열: 완성 사도 강조, B열: 성격 색. 사도 블록 전체 행에 칠함. C:D열 색은 건드리지 않음. */
+function applyColors_(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return;
+  const colors = values.slice(1).map(() => [null, null]);
+  for (const block of readDialogueBlocks_(values)) {
+    const complete = block.rows.every((r) => r.question && r.answer);
+    const typeColor = TYPE_COLORS[block.type] || null;
+    for (const r of block.rows) colors[r.index - 1] = [complete ? COMPLETE_COLOR : null, typeColor];
+  }
+  sheet.getRange(2, 1, colors.length, 2).setBackgrounds(colors);
 }
 
 // ---------- 대사 재확인 ----------
@@ -308,7 +333,7 @@ function refillDialogues() {
           row.answer = q.answers[0];
           qa[row.index][1] = row.answer;
           filledAnswers++;
-          if (q.answers.length > 1) warnCells.push(`A${row.index + 1}:D${row.index + 1}`);
+          if (q.answers.length > 1) warnCells.push(`C${row.index + 1}:D${row.index + 1}`);
         }
       };
 
@@ -330,6 +355,7 @@ function refillDialogues() {
 
     if (values.length > 1) sheet.getRange(2, 3, values.length - 1, 2).setValues(qa.slice(1));
     if (warnCells.length) sheet.getRangeList(warnCells).setBackground(WARN_COLOR);
+    applyColors_(sheet);
 
     const report = [`질문 ${filledQuestions}개, 3점 답 ${filledAnswers}개 채움`];
     if (stillBlank.length) report.push(`아직 빈칸 있는 사도: ${stillBlank.join(', ')}`);
