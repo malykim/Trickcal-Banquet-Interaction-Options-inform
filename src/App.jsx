@@ -388,7 +388,8 @@ function App() {
           <div style={{ ...getFontStyle(), padding: '6px 12px', borderTop: '2px solid #000', backgroundColor: '#f3f4f6', color: '#374151', fontSize: '12px', textAlign: 'center', flexShrink: 0 }}>
             사도 {charCount}명 · 대사 {data.length}개
             <div style={{ fontSize: '11px', color: '#6b7280', marginTop: '2px', wordBreak: 'keep-all' }}>
-              수익 없는 팬 메이드 2차 창작 사이트 · 게임 이미지·데이터 저작권 <span style={{ whiteSpace: 'nowrap' }}>© (주)에피드게임즈</span>
+              본 사이트는 수익이 없는 팬 메이드 2차 창작 사이트로, <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>와 관련이 없습니다.<br />
+              사용된 모든 데이터의 저작권은 <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>에 있습니다.
             </div>
           </div>
         </aside>
