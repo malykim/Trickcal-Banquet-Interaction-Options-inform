@@ -22,6 +22,15 @@
       button {
         font-family: inherit;
       }
+      /* 카드 뒤집기: 뒷면(180도)에서 앞면(0도)으로 */
+      @keyframes card-flip {
+        from { transform: rotateY(180deg); }
+        to { transform: rotateY(0deg); }
+      }
+      /* 폰: 이름 길이와 관계없이 카드 높이가 같도록 이름 자리를 두 줄로 고정 */
+      @media (max-width: 600px) {
+        .apostle-name { min-height: 32px; }
+      }
     </style>
   </head>
   <body>
