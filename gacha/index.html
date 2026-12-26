@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>트릭컬 모집 시뮬레이터</title>
+
+    <link rel="icon" type="image/png" href="/gacha/ticket.png" />
+
+    <style>
+      @font-face {
+        font-family: 'Pretendard Variable';
+        src: url('/PretendardVariable.subset.woff2') format('woff2-variations');
+        font-weight: 45 930;
+        font-style: normal;
+        font-display: swap;
+      }
+      body {
+        margin: 0;
+        font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      }
+      button {
+        font-family: inherit;
+      }
+      /* 카드 뒤집기: 뒷면(180도)에서 앞면(0도)으로 */
+      @keyframes card-flip {
+        from { transform: rotateY(180deg); }
+        to { transform: rotateY(0deg); }
+      }
+      /* 폰: 이름 길이와 관계없이 카드 높이가 같도록 이름 자리를 두 줄로 고정 */
+      @media (max-width: 600px) {
+        .apostle-name { min-height: 32px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/gacha/main.jsx"></script>
+  </body>
+</html>

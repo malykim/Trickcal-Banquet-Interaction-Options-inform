@@ -306,8 +306,9 @@ function App() {
             </div>
 
             <div style={{ display: 'flex', gap: '8px', marginBottom: isMobile ? '8px' : '12px' }}>
-              <button onClick={() => { setSearchMode('char'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: isMobile ? '6px' : '8px', background: searchMode === 'char' ? '#fff' : 'transparent', color: searchMode === 'char' ? '#f59e0b' : '#fff', border: searchMode === 'char' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>👤 사도 검색</button>
-              <button onClick={() => { setSearchMode('dialogue'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: isMobile ? '6px' : '8px', background: searchMode === 'dialogue' ? '#fff' : 'transparent', color: searchMode === 'dialogue' ? '#f59e0b' : '#fff', border: searchMode === 'dialogue' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>💬 대사 검색</button>
+              <button onClick={() => { setSearchMode('char'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: isMobile ? '6px' : '8px 4px', background: searchMode === 'char' ? '#fff' : 'transparent', color: searchMode === 'char' ? '#f59e0b' : '#fff', border: searchMode === 'char' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>👤 사도 검색</button>
+              <button onClick={() => { setSearchMode('dialogue'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: isMobile ? '6px' : '8px 4px', background: searchMode === 'dialogue' ? '#fff' : 'transparent', color: searchMode === 'dialogue' ? '#f59e0b' : '#fff', border: searchMode === 'dialogue' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>💬 대사 검색</button>
+              <a href="/gacha/" title="모집 시뮬레이터로 이동" style={{ ...getFontStyle(), flexShrink: 0, display: 'flex', alignItems: 'center', gap: '4px', padding: isMobile ? '6px 8px' : '8px', background: '#fde047', color: '#000', border: '2px solid #000', borderRadius: '8px', fontSize: '14px', textDecoration: 'none' }}><img src="/gacha/ticket.webp" alt="" style={{ width: '18px', height: '18px' }} />가챠</a>
             </div>
 
             <div style={{ position: 'relative' }}>
