@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { ChevronLeft, X } from 'lucide-react';
 import { fetchApostles } from './apostles.js';
 import { drawOnce, drawTen } from './gacha.js';
+import { addToRecord, loadRecord, saveRecord } from './record.js';
 
 const COST_PER_DRAW = 100; // 1회 모집 비용 (엘리프)
 const FLIP_DURATION = 0.4; // 카드 1장 뒤집는 시간 (초)
@@ -16,7 +17,6 @@ const GRADE_STYLES = {
   '1성': { label: '★', color: '#4b5563' },
 };
 const GRADES = Object.keys(GRADE_STYLES);
-const EMPTY_COUNTS = Object.fromEntries(GRADES.map(grade => [grade, 0]));
 
 // 성격별 카드 색 (테두리는 공략집 성격 색과 같음)
 const TYPE_STYLES = {
@@ -38,6 +38,7 @@ const PANEL_STYLE = { backgroundColor: '#fff', border: '3px solid #000', borderR
 const BUTTON_STYLE = { padding: '12px', border: '3px solid #000', borderRadius: '10px', fontSize: '16px', fontWeight: 800, color: '#000', cursor: 'pointer' };
 const DRAW_BUTTON_STYLE = { ...BUTTON_STYLE, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', whiteSpace: 'nowrap' };
 const RESULT_GRID_STYLE = { gridArea: '1 / 1', display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' };
+const COUNT_BADGE_STYLE = { position: 'absolute', top: '6px', right: '6px', padding: '1px 5px', borderRadius: '6px', backgroundColor: '#000', color: '#fff', fontSize: '11px', fontWeight: 800 };
 
 const GradeLabel = ({ grade }) => {
   const { label, color, image } = GRADE_STYLES[grade];
@@ -101,13 +102,46 @@ const ResultCard = ({ result, flipDelay, onFlipEnd }) => (
   </div>
 );
 
+// 사도별 뽑은 횟수 팝업. 닫기 버튼, 바깥 누르기, ESC로 닫힘
+const DrawnDialog = ({ apostles, onClose }) => {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    if (!dialogRef.current.open) dialogRef.current.showModal();
+  }, []);
+
+  const close = () => dialogRef.current.close();
+
+  return (
+    <dialog ref={dialogRef} aria-labelledby="drawn-title" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) close(); }} style={{ ...PANEL_STYLE, boxSizing: 'border-box', width: 'calc(100% - 32px)', maxWidth: '640px', padding: 0, color: '#000', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '80dvh' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '2px solid #000', flexShrink: 0 }}>
+          <h2 id="drawn-title" style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>뽑은 사도 {apostles.length}명</h2>
+          <button onClick={close} aria-label="닫기" style={{ ...BUTTON_STYLE, display: 'flex', padding: '6px', borderWidth: '2px', borderRadius: '8px', backgroundColor: '#fff' }}><X size={18} /></button>
+        </div>
+        <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', padding: '12px' }}>
+          <div style={RESULT_GRID_STYLE}>
+            {apostles.map(({ count, ...apostle }) => (
+              <div key={apostle.name} style={{ position: 'relative' }}>
+                <CardFront {...apostle} />
+                <span style={COUNT_BADGE_STYLE}>×{count.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </dialog>
+  );
+};
+
 function GachaApp() {
   const [pool, setPool] = useState(null); // { 등급: [{ name, type }, ...] }
   const [loadError, setLoadError] = useState(false);
   const [results, setResults] = useState([]); // 마지막 모집 결과
   const [drawId, setDrawId] = useState(0); // 모집할 때마다 카드를 새로 그려 연출 재시작
   const [revealed, setRevealed] = useState(true); // 모든 카드 공개 여부
-  const [counts, setCounts] = useState(EMPTY_COUNTS); // 등급별 누적 개수 (공개 전 결과 포함)
+  const [record, setRecord] = useState(() => loadRecord(GRADES)); // 사도별 뽑은 횟수 (공개 전 결과 포함)
+  const [showDrawn, setShowDrawn] = useState(false); // 뽑은 사도 팝업 표시
 
   // 상태 변경은 모두 비동기 콜백 안에서만 (effect 안 동기 setState 방지)
   const loadPool = useCallback(() => {
@@ -118,6 +152,8 @@ function GachaApp() {
   }, []);
 
   useEffect(() => { loadPool(); }, [loadPool]);
+
+  useEffect(() => { saveRecord(record); }, [record]);
 
   const handleRetry = () => {
     setLoadError(false);
@@ -139,22 +175,23 @@ function GachaApp() {
     setResults(drawn);
     setDrawId(id => id + 1);
     setRevealed(false);
-    setCounts(prev => {
-      const next = { ...prev };
-      drawn.forEach(({ grade }) => { next[grade] += 1; });
-      return next;
-    });
+    setRecord(prev => addToRecord(prev, drawn));
   };
 
   const handleReset = () => {
     setResults([]);
     setRevealed(true);
-    setCounts(EMPTY_COUNTS);
+    setRecord({});
   };
 
   // 결과가 미리 보이지 않도록 공개가 끝나기 전에는 이번 모집을 통계에서 뺌
-  const shownCounts = { ...counts };
-  if (!revealed) results.forEach(({ grade }) => { shownCounts[grade] -= 1; });
+  const shownRecord = revealed ? record : addToRecord(record, results, -1);
+  // 등급 → 많이 뽑은 순 → 가나다
+  const drawnApostles = Object.entries(shownRecord)
+    .map(([name, item]) => ({ name, ...item }))
+    .sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade) || b.count - a.count || a.name.localeCompare(b.name, 'ko'));
+  const shownCounts = Object.fromEntries(GRADES.map(grade => [grade, 0]));
+  drawnApostles.forEach(({ grade, count }) => { shownCounts[grade] += count; });
   const total = GRADES.reduce((sum, grade) => sum + shownCounts[grade], 0);
 
   return (
@@ -219,6 +256,8 @@ function GachaApp() {
               </tbody>
             </table>
           </section>
+
+          <button onClick={() => setShowDrawn(true)} disabled={revealed && total === 0} style={{ ...BUTTON_STYLE, backgroundColor: '#fff', opacity: total === 0 ? 0.5 : 1 }}>뽑은 사도</button>
         </div>
       </main>
 
@@ -226,6 +265,8 @@ function GachaApp() {
         본 사이트는 수익이 없는 팬 메이드 2차 창작 사이트로, <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>와 관련이 없습니다.<br />
         사용된 모든 데이터의 저작권은 <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>에 있습니다.
       </footer>
+
+      {showDrawn && <DrawnDialog apostles={drawnApostles} onClose={() => setShowDrawn(false)} />}
     </div>
   );
 }
