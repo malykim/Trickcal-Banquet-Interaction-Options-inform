@@ -53,6 +53,8 @@ const getChosung = (str) => {
 const TYPE_ORDER = ['공명', '순수', '냉정', '광기', '활발', '우울'];
 const typeRank = (t) => (TYPE_ORDER.includes(t) ? TYPE_ORDER.indexOf(t) : TYPE_ORDER.length);
 
+const BASE_FONT = "'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+
 const TYPE_COLORS = {
   '냉정': '#2563eb', '광기': '#dc2626', '활발': '#eab308', '우울': '#9333ea', '순수': '#16a34a', '기타': '#78716c',
   '공명': 'linear-gradient(90deg, #ffadad, #ffd6a5, #fdffb6, #caffbf, #9bf6ff, #a0c4ff, #bdb2ff, #ffc6ff)'
@@ -65,6 +67,7 @@ function App() {
   const [highlightedQuestion, setHighlightedQuestion] = useState(null); // 하이라이트 상태 추가
   const [searchTerm, setSearchTerm] = useState('');
   const [searchMode, setSearchMode] = useState('char');
+  const [detailSearch, setDetailSearch] = useState(''); // 상세 화면 안 대사 검색
   const [loading, setLoading] = useState(true); // 첫 로드
   const [refreshing, setRefreshing] = useState(false); // 새로고침 (기존 화면 유지)
   const [loadError, setLoadError] = useState(false);
@@ -88,6 +91,7 @@ function App() {
         setSelectedChar(null);
         setHighlightedQuestion(null);
       }
+      setDetailSearch('');
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -100,6 +104,7 @@ function App() {
     }
     setSelectedChar(name);
     setHighlightedQuestion(question);
+    setDetailSearch('');
   };
 
   useEffect(() => {
@@ -123,8 +128,8 @@ function App() {
   }, [highlightedQuestion, selectedChar]);
 
   const getFontStyle = (isTitle = false) => ({
-    fontFamily: isHungeul ? 'Hungeul, sans-serif' : 'sans-serif',
-    fontWeight: isHungeul ? 'normal' : (isTitle ? '900' : 'bold'),
+    fontFamily: isHungeul ? `Hungeul, ${BASE_FONT}` : BASE_FONT,
+    fontWeight: isHungeul ? 'normal' : (isTitle ? '800' : '600'),
   });
 
   // 상태 변경은 모두 비동기 콜백 안에서만 (effect 안 동기 setState 방지)
@@ -192,7 +197,6 @@ function App() {
   // 성격은 사도 목록 그룹에서 찾음 (대사 없는 사도도 색 표시)
   const selectedType = Object.keys(charGroups).find(t => charGroups[t].includes(selectedChar));
   const headerBg = TYPE_COLORS[selectedType] || '#000';
-  const firstHighlightIdx = filteredLines.findIndex(line => line.question === highlightedQuestion);
 
   const getCharImgPath = (name) => {
     const now = new Date();
@@ -205,16 +209,30 @@ function App() {
   const lowerSearch = searchTerm.toLowerCase();
   const decomposedSearch = decomposeHangul(lowerSearch);
   const isChosungSearch = /^([ㄱ-ㅎ\s]+)$/.test(lowerSearch);
-  // '이리' 처럼 단어의 첫 초성이 맞는지 검사하는 정규식 (^ 또는 띄어쓰기 뒤에 초성이 오는지)
-  const chosungRegex = isChosungSearch ? new RegExp(`(^|\\s)${lowerSearch.trim()}`) : null;
+
+  // 질문 검색 매처 (초성 검색 / 자모 분해 검색). 사이드바 대사 검색과 상세 화면 검색이 공용
+  const makeQuestionMatcher = (term) => {
+    const lower = term.toLowerCase();
+    // '이리' 처럼 단어의 첫 초성이 맞는지 검사 (^ 또는 띄어쓰기 뒤에 초성이 오는지)
+    if (/^([ㄱ-ㅎ\s]+)$/.test(lower)) {
+      const regex = new RegExp(`(^|\\s)${lower.trim()}`);
+      return (item) => regex.test(item.chosungQ);
+    }
+    const decomposed = decomposeHangul(lower);
+    return (item) => item.decomposedQ.includes(decomposed);
+  };
 
   // 💬 대사 검색 필터링 로직 (최적화 완료)
   const filteredDialogues = searchMode === 'dialogue' && searchTerm
-    ? data.filter(item => {
-        if (isChosungSearch) return chosungRegex.test(item.chosungQ);
-        return item.decomposedQ.includes(decomposedSearch);
-      })
+    ? data.filter(makeQuestionMatcher(searchTerm))
     : [];
+  const visibleLines = detailSearch ? filteredLines.filter(makeQuestionMatcher(detailSearch)) : filteredLines;
+  const firstVisibleHighlightIdx = visibleLines.findIndex(line => line.question === highlightedQuestion);
+
+  const jumpToGroup = (type) => {
+    const el = document.getElementById(`group-${type}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   if (loading) return <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>데이터 동기화 중...</div>;
   if (loadError && data.length === 0) return (
@@ -225,7 +243,7 @@ function App() {
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100vh', backgroundColor: '#e5e7eb', fontFamily: 'sans-serif', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100vh', backgroundColor: '#e5e7eb', fontFamily: BASE_FONT, overflow: 'hidden' }}>
       
       {/* ✨ 형광펜 하이라이트 애니메이션 스타일 */}
       <style>
@@ -236,7 +254,7 @@ function App() {
             100% { background-color: #fef08a; }
           }
           .highlighted-td {
-            animation: highlightFlash 1.5s infinite alternate !important;
+            animation: highlightFlash 0.8s ease-in-out 4 alternate !important;
             color: #000 !important;
           }
         `}
@@ -244,22 +262,31 @@ function App() {
 
       {(!isMobile || (isMobile && !selectedChar)) && (
         <aside style={{ width: isMobile ? '100%' : '320px', height: '100%', backgroundColor: '#fff', borderRight: isMobile ? 'none' : '4px solid #000', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
-          <div style={{ padding: '20px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h1 style={{ ...getFontStyle(true), fontSize: '18px', margin: 0 }}>트릭컬 연회장 공략집</h1>
+          <div style={{ padding: isMobile ? '12px 14px' : '20px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isMobile ? '8px' : '12px' }}>
+              <h1 style={{ ...getFontStyle(true), fontSize: isMobile ? '16px' : '18px', margin: 0 }}>트릭컬 연회장 공략집</h1>
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button onClick={() => setIsHungeul(!isHungeul)} title="폰트 변경" style={{ background: '#fff', border: '2px solid #000', color: '#000', cursor: 'pointer', padding: '4px', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Type size={18} /></button>
                 <button onClick={handleRefresh} disabled={refreshing} title={loadError ? '새로고침 (마지막 시도 실패)' : '새로고침'} style={{ background: 'none', border: 'none', color: loadError ? '#7f1d1d' : '#fff', cursor: refreshing ? 'wait' : 'pointer', opacity: refreshing ? 0.5 : 1 }}><RefreshCcw size={20} /></button>
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-              <button onClick={() => { setSearchMode('char'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: '8px', background: searchMode === 'char' ? '#fff' : 'transparent', color: searchMode === 'char' ? '#f59e0b' : '#fff', border: searchMode === 'char' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>👤 사도 검색</button>
-              <button onClick={() => { setSearchMode('dialogue'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: '8px', background: searchMode === 'dialogue' ? '#fff' : 'transparent', color: searchMode === 'dialogue' ? '#f59e0b' : '#fff', border: searchMode === 'dialogue' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>💬 대사 검색</button>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: isMobile ? '8px' : '12px' }}>
+              <button onClick={() => { setSearchMode('char'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: isMobile ? '6px' : '8px', background: searchMode === 'char' ? '#fff' : 'transparent', color: searchMode === 'char' ? '#f59e0b' : '#fff', border: searchMode === 'char' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>👤 사도 검색</button>
+              <button onClick={() => { setSearchMode('dialogue'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: isMobile ? '6px' : '8px', background: searchMode === 'dialogue' ? '#fff' : 'transparent', color: searchMode === 'dialogue' ? '#f59e0b' : '#fff', border: searchMode === 'dialogue' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>💬 대사 검색</button>
             </div>
 
-            <input type="text" placeholder={searchMode === 'char' ? "사도 이름 검색..." : "대사 내용 검색..."} value={searchTerm} style={{ ...getFontStyle(), width: '100%', padding: '10px', borderRadius: '4px', border: '2px solid #000', outline: 'none', color: '#000', boxSizing: 'border-box' }} onChange={(e) => setSearchTerm(e.target.value)} />
+            <input type="text" placeholder={searchMode === 'char' ? "사도 이름 검색..." : "대사 내용 검색..."} value={searchTerm} style={{ ...getFontStyle(), width: '100%', padding: isMobile ? '8px 10px' : '10px', borderRadius: '4px', border: '2px solid #000', outline: 'none', color: '#000', boxSizing: 'border-box', fontSize: '16px' }} onChange={(e) => setSearchTerm(e.target.value)} />
           </div>
+
+          {/* 🏷️ 성격 바로가기 칩 (사도 검색 화면) */}
+          {searchMode === 'char' && (
+            <div style={{ display: 'flex', gap: '6px', padding: '8px 12px', borderBottom: '2px solid #000', backgroundColor: '#fff', overflowX: 'auto', flexShrink: 0 }}>
+              {Object.keys(charGroups).map(type => (
+                <button key={type} onClick={() => jumpToGroup(type)} style={{ ...getFontStyle(true), flexShrink: 0, padding: '4px 12px', fontSize: '13px', borderRadius: '999px', border: '2px solid #000', cursor: 'pointer', color: type === '공명' ? '#333' : '#fff', background: TYPE_COLORS[type] || '#78716c' }}>{type}</button>
+              ))}
+            </div>
+          )}
 
           <div style={{ flex: 1, overflowY: 'auto', padding: '16px', backgroundColor: searchMode === 'dialogue' ? '#f3f4f6' : '#fff' }}>
             
@@ -275,7 +302,7 @@ function App() {
               if (chars.length === 0) return null;
 
               return (
-                <div key={type} style={{ border: '3px solid #000', borderRadius: '12px', marginBottom: '20px', overflow: 'hidden', backgroundColor: '#fff', boxShadow: '4px 4px 0px 0px #000' }}>
+                <div key={type} id={`group-${type}`} style={{ scrollMarginTop: '12px', border: '3px solid #000', borderRadius: '12px', marginBottom: '20px', overflow: 'hidden', backgroundColor: '#fff', boxShadow: '4px 4px 0px 0px #000' }}>
                   <div style={{ ...getFontStyle(true), padding: '6px', fontSize: '15px', color: type === '공명' ? '#333' : '#fff', background: type === '공명' ? TYPE_COLORS['공명'] : (TYPE_COLORS[type] || '#78716c'), textAlign: 'center', borderBottom: '3px solid #000' }}>{type}</div>
                   <div style={{ padding: '8px', display: 'grid', gridTemplateColumns: isMobile ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)', gap: '8px' }}>
                     {chars.map(name => (
@@ -312,8 +339,11 @@ function App() {
                         <img src={getCharImgPath(item.charName)} alt="" style={{ width: '32px', height: '32px', borderRadius: '50%', border: '2px solid #000', backgroundColor: '#eee' }} onError={handleImgError} />
                         <span style={{ ...getFontStyle(), fontWeight: 'bold', fontSize: '15px' }}>{item.charName}</span>
                       </div>
-                      <div style={{ ...getFontStyle(), fontSize: '14px', fontWeight: 'bold', color: '#b91c1c', wordBreak: 'keep-all', lineHeight: '1.4' }}>
+                      <div style={{ ...getFontStyle(), fontSize: '14px', fontWeight: 'bold', color: '#b91c1c', wordBreak: 'keep-all', lineHeight: '1.5' }}>
                         <span style={{ color: '#000', marginRight: '4px' }}>Q.</span>{item.question}
+                      </div>
+                      <div style={{ ...getFontStyle(), fontSize: '14px', color: '#15803d', wordBreak: 'keep-all', lineHeight: '1.5', marginTop: '6px' }}>
+                        <span style={{ color: '#000', marginRight: '4px' }}>A.</span>{item.answer}
                       </div>
                     </div>
                   ))
@@ -328,44 +358,70 @@ function App() {
         <main style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '15px' : '40px', scrollBehavior: 'smooth' }}>
           {selectedChar ? (
             <div style={{ maxWidth: '900px', margin: '0 auto' }}>
+              {isMobile && (
+                <button onClick={() => window.history.back()} style={{ ...getFontStyle(), position: 'sticky', top: '-15px', zIndex: 10, display: 'flex', alignItems: 'center', gap: '5px', padding: '12px', margin: '-15px -15px 12px', background: '#000', color: '#fff', border: 'none', width: 'calc(100% + 30px)', cursor: 'pointer', fontWeight: 'bold' }}><ChevronLeft size={20} /> 목록으로 돌아가기</button>
+              )}
               <div style={{ backgroundColor: '#fff', border: '5px solid #000', boxShadow: isMobile ? '8px 8px 0px 0px #000' : '15px 15px 0px 0px #000', marginBottom: '20px' }}>
-                {isMobile && (
-                  <button onClick={() => window.history.back()} style={{ ...getFontStyle(), display: 'flex', alignItems: 'center', gap: '5px', padding: '12px', background: '#000', color: '#fff', border: 'none', width: '100%', cursor: 'pointer', fontWeight: 'bold' }}><ChevronLeft size={20} /> 목록으로 돌아가기</button>
-                )}
-                <div style={{ padding: '25px', color: selectedType === '공명' ? '#333' : '#fff', borderBottom: '5px solid #000', background: headerBg, display: 'flex', alignItems: 'center', gap: '20px' }}>
-                  <div style={{ width: isMobile ? '60px' : '80px', height: isMobile ? '60px' : '80px', border: '4px solid #fff', borderRadius: '12px', overflow: 'hidden', backgroundColor: '#fff' }}>
+                <div style={{ padding: isMobile ? '18px' : '25px', color: selectedType === '공명' ? '#333' : '#fff', borderBottom: '5px solid #000', background: headerBg, display: 'flex', alignItems: 'center', gap: '20px' }}>
+                  <div style={{ width: isMobile ? '60px' : '80px', height: isMobile ? '60px' : '80px', border: '4px solid #fff', borderRadius: '12px', overflow: 'hidden', backgroundColor: '#fff', flexShrink: 0 }}>
                     <img src={getCharImgPath(selectedChar)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={handleImgError} />
                   </div>
-                  <h2 style={{ ...getFontStyle(true), fontSize: isMobile ? '32px' : '48px', margin: 0 }}>{selectedChar}</h2>
+                  <h2 style={{ ...getFontStyle(true), fontSize: isMobile ? '28px' : '48px', margin: 0 }}>{selectedChar}</h2>
                 </div>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#000', color: '#fff' }}>
-                      <th style={{ padding: '15px', borderRight: '3px solid #000', width: '55%' }}>사도의 질문</th>
-                      <th style={{ padding: '15px', width: '45%' }}>교주의 답변</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredLines.length === 0 && (
-                      <tr>
-                        <td colSpan={2} style={{ ...getFontStyle(), padding: '25px', textAlign: 'center', color: '#6b7280', backgroundColor: '#fff' }}>등록된 대사가 없습니다.</td>
-                      </tr>
-                    )}
-                    {filteredLines.map((line, idx) => {
+
+                {/* 🔍 이 사도 대사 검색 */}
+                {filteredLines.length > 0 && (
+                  <div style={{ padding: '10px', borderBottom: '3px solid #000', backgroundColor: '#f3f4f6' }}>
+                    <input type="text" placeholder="이 사도 대사 검색..." value={detailSearch} onChange={(e) => setDetailSearch(e.target.value)} style={{ ...getFontStyle(), width: '100%', padding: '8px 10px', borderRadius: '4px', border: '2px solid #000', outline: 'none', color: '#000', boxSizing: 'border-box', fontSize: '16px' }} />
+                  </div>
+                )}
+
+                {filteredLines.length === 0 ? (
+                  <div style={{ ...getFontStyle(), padding: '25px', textAlign: 'center', color: '#6b7280' }}>등록된 대사가 없습니다.</div>
+                ) : visibleLines.length === 0 ? (
+                  <div style={{ ...getFontStyle(), padding: '25px', textAlign: 'center', color: '#6b7280' }}>일치하는 대사가 없습니다.</div>
+                ) : isMobile ? (
+                  /* 📱 모바일: 질문 위 / 답변 아래 카드형 */
+                  <div>
+                    {visibleLines.map((line, idx) => {
                       const isHighlighted = line.question === highlightedQuestion;
                       return (
-                        <tr 
-                          key={idx} 
-                          id={idx === firstHighlightIdx ? 'highlighted-row' : `row-${idx}`}
-                          style={{ borderBottom: isHighlighted ? '5px solid #16a34a' : '3px solid #000' }}
-                        >
-                          <td className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(), padding: isMobile ? '15px' : '25px', fontSize: isMobile ? '14px' : '17px', fontWeight: 'bold', borderRight: '3px solid #000', backgroundColor: isHighlighted ? '#a3e635' : '#fffde6', wordBreak: 'keep-all' }}>{line.question}</td>
-                          <td className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(), padding: isMobile ? '15px' : '25px', fontSize: isMobile ? '15px' : '18px', fontWeight: '900', backgroundColor: isHighlighted ? '#86efac' : '#f0fff4', textAlign: 'center', color: '#14532d', wordBreak: 'keep-all' }}>{line.answer}</td>
-                        </tr>
+                        <div key={idx} id={idx === firstVisibleHighlightIdx ? 'highlighted-row' : `row-${idx}`} style={{ borderBottom: isHighlighted ? '5px solid #16a34a' : '3px solid #000' }}>
+                          <div className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(), padding: '12px 14px', fontSize: '15px', lineHeight: '1.6', backgroundColor: isHighlighted ? '#a3e635' : '#fffde6', wordBreak: 'keep-all' }}>
+                            <span style={{ marginRight: '6px' }}>Q.</span>{line.question}
+                          </div>
+                          <div className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(true), padding: '12px 14px', fontSize: '16px', lineHeight: '1.6', backgroundColor: isHighlighted ? '#86efac' : '#f0fff4', color: '#14532d', wordBreak: 'keep-all', borderTop: '2px dashed #bbf7d0' }}>
+                            <span style={{ marginRight: '6px', color: '#000' }}>A.</span>{line.answer}
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </div>
+                ) : (
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr style={{ backgroundColor: '#000', color: '#fff' }}>
+                        <th style={{ padding: '15px', borderRight: '3px solid #000', width: '55%' }}>사도의 질문</th>
+                        <th style={{ padding: '15px', width: '45%' }}>교주의 답변</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleLines.map((line, idx) => {
+                        const isHighlighted = line.question === highlightedQuestion;
+                        return (
+                          <tr 
+                            key={idx} 
+                            id={idx === firstVisibleHighlightIdx ? 'highlighted-row' : `row-${idx}`}
+                            style={{ borderBottom: isHighlighted ? '5px solid #16a34a' : '3px solid #000' }}
+                          >
+                            <td className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(), padding: '22px 25px', fontSize: '17px', lineHeight: '1.6', borderRight: '3px solid #000', backgroundColor: isHighlighted ? '#a3e635' : '#fffde6', wordBreak: 'keep-all' }}>{line.question}</td>
+                            <td className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(true), padding: '22px 25px', fontSize: '18px', lineHeight: '1.6', backgroundColor: isHighlighted ? '#86efac' : '#f0fff4', textAlign: 'center', color: '#14532d', wordBreak: 'keep-all' }}>{line.answer}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
               </div>
             </div>
           ) : (
