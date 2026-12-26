@@ -126,12 +126,15 @@ function GachaApp() {
 
   const reveal = () => setRevealed(true);
 
+  // 뒤집히는 중에 화면 아무 곳이나 누르면 남은 카드를 모두 공개 (공략집 이동 버튼 제외)
+  // capture 단계에서 막아 모집·초기화 버튼도 이때는 공개만 함
+  const handleClickCapture = (e) => {
+    if (revealed || e.target.closest('a')) return;
+    e.stopPropagation();
+    reveal();
+  };
+
   const handleDraw = (drawFn) => {
-    // 뒤집히는 중이면 새로 모집하지 않고 남은 카드를 모두 공개
-    if (!revealed) {
-      reveal();
-      return;
-    }
     const drawn = drawFn(pool);
     setResults(drawn);
     setDrawId(id => id + 1);
@@ -155,7 +158,8 @@ function GachaApp() {
   const total = GRADES.reduce((sum, grade) => sum + shownCounts[grade], 0);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: '#e5e7eb', color: '#000' }}>
+    // cursor: 아이폰 사파리는 pointer가 아닌 빈 공간의 터치를 클릭으로 전달하지 않음
+    <div onClickCapture={handleClickCapture} style={{ cursor: revealed ? 'auto' : 'pointer', display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: '#e5e7eb', color: '#000' }}>
       <header style={{ position: 'relative', padding: '14px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff', textAlign: 'center', flexShrink: 0 }}>
         <a href="/" title="연회장 공략집으로 이동" style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', padding: '4px 8px 4px 2px', border: '2px solid #000', borderRadius: '8px', backgroundColor: '#fff', color: '#000', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}><ChevronLeft size={14} />공략집</a>
         <h1 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>트릭컬 모집 시뮬레이터</h1>
@@ -201,7 +205,7 @@ function GachaApp() {
                 총 {total.toLocaleString()}회 · {(total * COST_PER_DRAW).toLocaleString()}
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}><img src="/gacha/eleaf.webp" alt="" style={{ width: '20px', height: '20px' }} />엘리프</span>
               </span>
-              <button onClick={handleReset} disabled={total === 0} style={{ ...BUTTON_STYLE, padding: '6px 12px', fontSize: '13px', borderWidth: '2px', borderRadius: '8px', backgroundColor: '#fff', opacity: total === 0 ? 0.5 : 1 }}>초기화</button>
+              <button onClick={handleReset} disabled={revealed && total === 0} style={{ ...BUTTON_STYLE, padding: '6px 12px', fontSize: '13px', borderWidth: '2px', borderRadius: '8px', backgroundColor: '#fff', opacity: total === 0 ? 0.5 : 1 }}>초기화</button>
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', fontWeight: 600 }}>
               <tbody>
