@@ -19,7 +19,7 @@ const CONFIG = {
 };
 
 const TYPE_ORDER = ['공명', '순수', '냉정', '광기', '활발', '우울'];
-const GRADE_ORDER = ['엘다인', '3성', '2,1성'];
+const GRADE_ORDER = ['엘다인', '3성', '2성', '1성'];
 const WARN_COLOR = '#e0e0e0';     // 3점 답 2개 이상 (C:D열)
 const COMPLETE_COLOR = '#ffb74d'; // 질문·3점 답 모두 채워진 사도 (A열)
 const TYPE_COLORS = {             // 성격 색 (B열)
