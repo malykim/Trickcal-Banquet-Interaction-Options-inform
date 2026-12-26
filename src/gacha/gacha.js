@@ -14,11 +14,11 @@ const pickGrade = (rates, random) => {
   return entries[entries.length - 1][0]; // 부동소수점 오차 대비
 };
 
-// pool: { 등급: [사도명, ...] }
+// pool: { 등급: [{ name, type }, ...] }
 const draw = (pool, rates, random) => {
   const grade = pickGrade(rates, random);
-  const names = pool[grade];
-  return { name: names[Math.floor(random() * names.length)], grade };
+  const apostles = pool[grade];
+  return { ...apostles[Math.floor(random() * apostles.length)], grade };
 };
 
 export const drawOnce = (pool, random = Math.random) => draw(pool, GRADE_RATES, random);
