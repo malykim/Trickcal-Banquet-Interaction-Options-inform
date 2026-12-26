@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Papa from 'papaparse';
-import { User, RefreshCcw, ChevronLeft, Type, X } from 'lucide-react';
+import { User, RefreshCcw, ChevronLeft, ChevronDown, ChevronUp, Type, X } from 'lucide-react';
 
 const QUESTION_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQw9qbxyj6z7z88VGTMXOtXMFU09MuE3U7ekxOToeA9axoovVZLHrJMEIQcz30rWHqLUVlToyOYvQBl/pub?gid=60685188&single=true&output=csv';
 
@@ -73,7 +73,11 @@ function App() {
   const [loading, setLoading] = useState(true); // 첫 로드
   const [refreshing, setRefreshing] = useState(false); // 새로고침 (기존 화면 유지)
   const [loadError, setLoadError] = useState(false);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [isMobile, setIsMobile] = useState(window.innerWidth < 768); // 폰
+  const [isTablet, setIsTablet] = useState(window.innerWidth >= 768 && window.innerWidth < 1200); // 태블릿
+  const [openType, setOpenType] = useState(null); // 펼친 성격 (null = 전체 펼침)
+  const [collapsedTypes, setCollapsedTypes] = useState([]); // 제목 줄로 접은 성격
+  const listRef = useRef(null);
   
   const [isHungeul, setIsHungeul] = useState(() => {
     try {
@@ -114,7 +118,10 @@ function App() {
   }, [isHungeul]);
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+      setIsTablet(window.innerWidth >= 768 && window.innerWidth < 1200);
+    };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
@@ -233,10 +240,23 @@ function App() {
 
   const charCount = Object.values(charGroups).reduce((sum, names) => sum + names.length, 0);
 
-  const jumpToGroup = (type) => {
-    const el = document.getElementById(`group-${type}`);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // 칩: 해당 성격만 펼침 (null = 전체)
+  const showOnlyType = (type) => {
+    setOpenType(type);
+    setCollapsedTypes([]);
+    if (listRef.current) listRef.current.scrollTop = 0;
   };
+  // 그룹 제목 줄: 접기/펴기
+  const toggleType = (type) => {
+    if (openType && openType !== type) {
+      setOpenType(null);
+      setCollapsedTypes(Object.keys(charGroups).filter(t => t !== type));
+      return;
+    }
+    setOpenType(null);
+    setCollapsedTypes(prev => prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]);
+  };
+  const isTypeOpen = (type) => !!searchTerm || (openType ? openType === type : !collapsedTypes.includes(type));
 
   if (loading) return <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>데이터 동기화 중...</div>;
   if (loadError && data.length === 0) return (
@@ -265,12 +285,12 @@ function App() {
       </style>
 
       {(!isMobile || (isMobile && !selectedChar)) && (
-        <aside style={{ width: isMobile ? '100%' : '320px', height: '100%', backgroundColor: '#fff', borderRight: isMobile ? 'none' : '4px solid #000', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+        <aside style={{ width: isMobile ? '100%' : (isTablet ? '360px' : '320px'), height: '100%', backgroundColor: '#fff', borderRight: isMobile ? 'none' : '4px solid #000', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
           <div style={{ padding: isMobile ? '12px 14px' : '20px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isMobile ? '8px' : '12px' }}>
               <h1 style={{ ...getFontStyle(true), fontSize: isMobile ? '16px' : '17px', margin: 0, whiteSpace: 'nowrap' }}>트릭컬 연회장 공략집</h1>
               <div style={{ display: 'flex', gap: isMobile ? '10px' : '6px', whiteSpace: 'nowrap' }}>
-                <button onClick={() => setIsHungeul(!isHungeul)} title="폰트 변경" style={{ ...getFontStyle(), background: '#fff', border: '2px solid #000', color: '#000', cursor: 'pointer', padding: '3px 8px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}><Type size={16} />{isHungeul ? '게임 폰트' : '일반 폰트'}</button>
+                <button onClick={() => setIsHungeul(!isHungeul)} title="폰트 변경" style={{ ...getFontStyle(), background: '#fff', border: '2px solid #000', color: '#000', cursor: 'pointer', padding: '3px 8px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}><Type size={16} />{isHungeul ? '헌글' : '한글'}</button>
                 <button onClick={handleRefresh} disabled={refreshing} title={loadError ? '새로고침 (마지막 시도 실패)' : '새로고침'} style={{ background: 'none', border: 'none', color: loadError ? '#7f1d1d' : '#fff', cursor: refreshing ? 'wait' : 'pointer', opacity: refreshing ? 0.5 : 1, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', ...getFontStyle() }}><RefreshCcw size={18} />{isMobile && '새로고침'}</button>
               </div>
             </div>
@@ -288,14 +308,15 @@ function App() {
 
           {/* 🏷️ 성격 바로가기 칩 (사도 검색 화면) */}
           {searchMode === 'char' && (
-            <div style={{ display: 'flex', gap: '6px', padding: '8px 12px', borderBottom: '2px solid #000', backgroundColor: '#fff', overflowX: 'auto', flexShrink: 0 }}>
+            <div style={{ display: 'flex', flexWrap: isMobile ? 'nowrap' : 'wrap', gap: '6px', padding: '8px 12px', borderBottom: '2px solid #000', backgroundColor: '#fff', overflowX: 'auto', flexShrink: 0 }}>
+              <button onClick={() => showOnlyType(null)} style={{ ...getFontStyle(true), flexShrink: 0, padding: '4px 12px', fontSize: '13px', borderRadius: '999px', border: '2px solid #000', cursor: 'pointer', color: openType ? '#000' : '#fff', background: openType ? '#fff' : '#000' }}>전체</button>
               {Object.keys(charGroups).map(type => (
-                <button key={type} onClick={() => jumpToGroup(type)} style={{ ...getFontStyle(true), flexShrink: 0, padding: '4px 12px', fontSize: '13px', borderRadius: '999px', border: '2px solid #000', cursor: 'pointer', color: type === '공명' ? '#333' : '#fff', background: TYPE_COLORS[type] || '#78716c' }}>{type}</button>
+                <button key={type} onClick={() => showOnlyType(type)} style={{ ...getFontStyle(true), flexShrink: 0, padding: '4px 12px', fontSize: '13px', borderRadius: '999px', border: '2px solid #000', cursor: 'pointer', color: type === '공명' ? '#333' : '#fff', background: TYPE_COLORS[type] || '#78716c', opacity: openType && openType !== type ? 0.45 : 1, boxShadow: openType === type ? '0 0 0 2px #fff, 0 0 0 4px #000' : 'none' }}>{type}</button>
               ))}
             </div>
           )}
 
-          <div style={{ flex: 1, overflowY: 'auto', padding: '16px', backgroundColor: searchMode === 'dialogue' ? '#f3f4f6' : '#fff' }}>
+          <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: '16px', backgroundColor: searchMode === 'dialogue' ? '#f3f4f6' : '#fff' }}>
             
             {/* 👤 사도 검색 화면 */}
             {searchMode === 'char' && Object.keys(charGroups).map(type => {
@@ -307,11 +328,15 @@ function App() {
               });
               
               if (chars.length === 0) return null;
+              const isOpen = isTypeOpen(type);
 
               return (
-                <div key={type} id={`group-${type}`} style={{ scrollMarginTop: '12px', border: '3px solid #000', borderRadius: '12px', marginBottom: '20px', overflow: 'hidden', backgroundColor: '#fff', boxShadow: '4px 4px 0px 0px #000' }}>
-                  <div style={{ ...getFontStyle(true), padding: '6px', fontSize: '15px', color: type === '공명' ? '#333' : '#fff', background: type === '공명' ? TYPE_COLORS['공명'] : (TYPE_COLORS[type] || '#78716c'), textAlign: 'center', borderBottom: '3px solid #000' }}>{type}</div>
-                  <div style={{ padding: '8px', display: 'grid', gridTemplateColumns: isMobile ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)', gap: '8px' }}>
+                <div key={type} style={{ border: '3px solid #000', borderRadius: '12px', marginBottom: '20px', overflow: 'hidden', backgroundColor: '#fff', boxShadow: '4px 4px 0px 0px #000' }}>
+                  <button onClick={() => toggleType(type)} style={{ ...getFontStyle(true), width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '6px', fontSize: '15px', cursor: 'pointer', border: 'none', color: type === '공명' ? '#333' : '#fff', background: type === '공명' ? TYPE_COLORS['공명'] : (TYPE_COLORS[type] || '#78716c'), borderBottom: isOpen ? '3px solid #000' : 'none' }}>
+                    {type} <span style={{ fontSize: '12px', opacity: 0.85 }}>{chars.length}명</span>
+                    {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </button>
+                  {isOpen && <div style={{ padding: '8px', display: 'grid', gridTemplateColumns: (isMobile || isTablet) ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)', gap: '8px' }}>
                     {chars.map(name => (
                       <button key={name} onClick={() => handleCharSelect(name)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px', border: '2px solid #000', borderRadius: '8px', backgroundColor: selectedChar === name ? '#fef3c7' : '#fff', cursor: 'pointer' }}>
                         <div style={{ width: '45px', height: '45px', borderRadius: '50%', marginBottom: '6px', border: '2px solid #000', overflow: 'hidden', backgroundColor: '#eee' }}>
@@ -320,7 +345,7 @@ function App() {
                         <span style={{ ...getFontStyle(), fontSize: '14px' }}>{name}</span>
                       </button>
                     ))}
-                  </div>
+                  </div>}
                 </div>
               );
             })}
@@ -367,18 +392,18 @@ function App() {
       )}
       
       {(!isMobile || (isMobile && selectedChar)) && (
-        <main style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '15px' : '40px', scrollBehavior: 'smooth' }}>
+        <main style={{ flex: 1, overflowY: 'auto', padding: isMobile ? '15px' : (isTablet ? '20px' : '40px'), scrollBehavior: 'smooth' }}>
           {selectedChar ? (
             <div style={{ maxWidth: '900px', margin: '0 auto' }}>
               {isMobile && (
                 <button onClick={() => window.history.back()} style={{ ...getFontStyle(), position: 'sticky', top: '-15px', zIndex: 10, display: 'flex', alignItems: 'center', gap: '5px', padding: '12px', margin: '-15px -15px 12px', background: '#000', color: '#fff', border: 'none', width: 'calc(100% + 30px)', cursor: 'pointer', fontWeight: 'bold' }}><ChevronLeft size={20} /> 목록으로 돌아가기</button>
               )}
-              <div style={{ backgroundColor: '#fff', border: '5px solid #000', boxShadow: isMobile ? '8px 8px 0px 0px #000' : '15px 15px 0px 0px #000', marginBottom: '20px' }}>
+              <div style={{ backgroundColor: '#fff', border: '5px solid #000', boxShadow: isMobile ? '8px 8px 0px 0px #000' : (isTablet ? '10px 10px 0px 0px #000' : '15px 15px 0px 0px #000'), marginBottom: '20px' }}>
                 <div style={{ padding: isMobile ? '18px' : '25px', color: selectedType === '공명' ? '#333' : '#fff', borderBottom: '5px solid #000', background: headerBg, display: 'flex', alignItems: 'center', gap: '20px' }}>
                   <div style={{ width: isMobile ? '60px' : '80px', height: isMobile ? '60px' : '80px', border: '4px solid #fff', borderRadius: '12px', overflow: 'hidden', backgroundColor: '#fff', flexShrink: 0 }}>
                     <img src={getCharImgPath(selectedChar)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={handleImgError} />
                   </div>
-                  <h2 style={{ ...getFontStyle(true), fontSize: isMobile ? '28px' : '48px', margin: 0 }}>{selectedChar}</h2>
+                  <h2 style={{ ...getFontStyle(true), fontSize: isMobile ? '28px' : (isTablet ? '36px' : '48px'), margin: 0 }}>{selectedChar}</h2>
                 </div>
 
                 {/* 🔍 이 사도 대사 검색 */}
@@ -429,8 +454,8 @@ function App() {
                             id={idx === firstVisibleHighlightIdx ? 'highlighted-row' : `row-${idx}`}
                             style={{ borderBottom: isHighlighted ? '5px solid #16a34a' : '3px solid #000' }}
                           >
-                            <td className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(), padding: '22px 25px', fontSize: '17px', lineHeight: '1.6', borderRight: '3px solid #000', backgroundColor: isHighlighted ? '#a3e635' : '#fffde6', wordBreak: 'keep-all' }}>{line.question}</td>
-                            <td className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(true), padding: '22px 25px', fontSize: '18px', lineHeight: '1.6', backgroundColor: isHighlighted ? '#86efac' : '#f0fff4', textAlign: 'center', color: '#14532d', wordBreak: 'keep-all' }}>{line.answer}</td>
+                            <td className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(), padding: isTablet ? '14px 16px' : '22px 25px', fontSize: isTablet ? '15px' : '17px', lineHeight: '1.6', borderRight: '3px solid #000', backgroundColor: isHighlighted ? '#a3e635' : '#fffde6', wordBreak: 'keep-all' }}>{line.question}</td>
+                            <td className={isHighlighted ? 'highlighted-td' : ''} style={{ ...getFontStyle(true), padding: isTablet ? '14px 16px' : '22px 25px', fontSize: isTablet ? '16px' : '18px', lineHeight: '1.6', backgroundColor: isHighlighted ? '#86efac' : '#f0fff4', textAlign: 'center', color: '#14532d', wordBreak: 'keep-all' }}>{line.answer}</td>
                           </tr>
                         );
                       })}
