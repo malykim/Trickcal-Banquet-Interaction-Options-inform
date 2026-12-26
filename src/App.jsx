@@ -75,6 +75,7 @@ function App() {
   const [loadError, setLoadError] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768); // 폰
   const [isTablet, setIsTablet] = useState(window.innerWidth >= 768 && window.innerWidth < 1200); // 태블릿
+  const [isPortrait, setIsPortrait] = useState(window.innerHeight > window.innerWidth); // 세로 화면
   const [openType, setOpenType] = useState(null); // 펼친 성격 (null = 전체 펼침)
   const [collapsedTypes, setCollapsedTypes] = useState([]); // 제목 줄로 접은 성격
   const listRef = useRef(null);
@@ -121,6 +122,7 @@ function App() {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 768);
       setIsTablet(window.innerWidth >= 768 && window.innerWidth < 1200);
+      setIsPortrait(window.innerHeight > window.innerWidth);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -429,8 +431,8 @@ function App() {
                   <div style={{ ...getFontStyle(), padding: '25px', textAlign: 'center', color: '#6b7280' }}>등록된 대사가 없습니다.</div>
                 ) : visibleLines.length === 0 ? (
                   <div style={{ ...getFontStyle(), padding: '25px', textAlign: 'center', color: '#6b7280' }}>일치하는 대사가 없습니다.</div>
-                ) : isMobile ? (
-                  /* 📱 모바일: 질문 위 / 답변 아래 카드형 */
+                ) : (isMobile || (isTablet && isPortrait)) ? (
+                  /* 📱 모바일·태블릿 세로: 질문 위 / 답변 아래 카드형 */
                   <div>
                     {visibleLines.map((line, idx) => {
                       const isHighlighted = line.question === highlightedQuestion;
