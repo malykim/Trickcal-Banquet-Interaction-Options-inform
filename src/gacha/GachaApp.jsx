@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { ChevronLeft, X } from 'lucide-react';
 import { fetchApostles } from './apostles.js';
 import { drawOnce, drawTen } from './gacha.js';
 import { addToRecord, loadRecord, saveRecord } from './record.js';
@@ -102,6 +102,38 @@ const ResultCard = ({ result, flipDelay, onFlipEnd }) => (
   </div>
 );
 
+// 사도별 뽑은 횟수 팝업. 닫기 버튼, 바깥 누르기, ESC로 닫힘
+const DrawnDialog = ({ apostles, onClose }) => {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    if (!dialogRef.current.open) dialogRef.current.showModal();
+  }, []);
+
+  const close = () => dialogRef.current.close();
+
+  return (
+    <dialog ref={dialogRef} aria-labelledby="drawn-title" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) close(); }} style={{ ...PANEL_STYLE, boxSizing: 'border-box', width: 'calc(100% - 32px)', maxWidth: '640px', padding: 0, color: '#000', overflow: 'hidden' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '80dvh' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderBottom: '2px solid #000', flexShrink: 0 }}>
+          <h2 id="drawn-title" style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>뽑은 사도 {apostles.length}명</h2>
+          <button onClick={close} aria-label="닫기" style={{ ...BUTTON_STYLE, display: 'flex', padding: '6px', borderWidth: '2px', borderRadius: '8px', backgroundColor: '#fff' }}><X size={18} /></button>
+        </div>
+        <div style={{ overflowY: 'auto', overscrollBehavior: 'contain', padding: '12px' }}>
+          <div style={RESULT_GRID_STYLE}>
+            {apostles.map(({ count, ...apostle }) => (
+              <div key={apostle.name} style={{ position: 'relative' }}>
+                <CardFront {...apostle} />
+                <span style={COUNT_BADGE_STYLE}>×{count.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </dialog>
+  );
+};
+
 function GachaApp() {
   const [pool, setPool] = useState(null); // { 등급: [{ name, type }, ...] }
   const [loadError, setLoadError] = useState(false);
@@ -109,6 +141,7 @@ function GachaApp() {
   const [drawId, setDrawId] = useState(0); // 모집할 때마다 카드를 새로 그려 연출 재시작
   const [revealed, setRevealed] = useState(true); // 모든 카드 공개 여부
   const [record, setRecord] = useState(() => loadRecord(GRADES)); // 사도별 뽑은 횟수 (공개 전 결과 포함)
+  const [showDrawn, setShowDrawn] = useState(false); // 뽑은 사도 팝업 표시
 
   // 상태 변경은 모두 비동기 콜백 안에서만 (effect 안 동기 setState 방지)
   const loadPool = useCallback(() => {
@@ -224,20 +257,7 @@ function GachaApp() {
             </table>
           </section>
 
-          {/* 사도별 뽑은 횟수 */}
-          {drawnApostles.length > 0 && (
-            <section style={PANEL_STYLE}>
-              <h2 style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: 600 }}>뽑은 사도 {drawnApostles.length}명</h2>
-              <div style={RESULT_GRID_STYLE}>
-                {drawnApostles.map(({ count, ...apostle }) => (
-                  <div key={apostle.name} style={{ position: 'relative' }}>
-                    <CardFront {...apostle} />
-                    <span style={COUNT_BADGE_STYLE}>×{count.toLocaleString()}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          <button onClick={() => setShowDrawn(true)} disabled={revealed && total === 0} style={{ ...BUTTON_STYLE, backgroundColor: '#fff', opacity: total === 0 ? 0.5 : 1 }}>뽑은 사도</button>
         </div>
       </main>
 
@@ -245,6 +265,8 @@ function GachaApp() {
         본 사이트는 수익이 없는 팬 메이드 2차 창작 사이트로, <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>와 관련이 없습니다.<br />
         사용된 모든 데이터의 저작권은 <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>에 있습니다.
       </footer>
+
+      {showDrawn && <DrawnDialog apostles={drawnApostles} onClose={() => setShowDrawn(false)} />}
     </div>
   );
 }
