@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { fetchApostles } from './apostles.js';
 import { drawOnce, drawTen } from './gacha.js';
+import { addToRecord, loadRecord, saveRecord } from './record.js';
 
 const COST_PER_DRAW = 100; // 1회 모집 비용 (엘리프)
 const FLIP_DURATION = 0.4; // 카드 1장 뒤집는 시간 (초)
@@ -16,7 +17,6 @@ const GRADE_STYLES = {
   '1성': { label: '★', color: '#4b5563' },
 };
 const GRADES = Object.keys(GRADE_STYLES);
-const EMPTY_COUNTS = Object.fromEntries(GRADES.map(grade => [grade, 0]));
 
 // 성격별 카드 색 (테두리는 공략집 성격 색과 같음)
 const TYPE_STYLES = {
@@ -38,6 +38,7 @@ const PANEL_STYLE = { backgroundColor: '#fff', border: '3px solid #000', borderR
 const BUTTON_STYLE = { padding: '12px', border: '3px solid #000', borderRadius: '10px', fontSize: '16px', fontWeight: 800, color: '#000', cursor: 'pointer' };
 const DRAW_BUTTON_STYLE = { ...BUTTON_STYLE, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', whiteSpace: 'nowrap' };
 const RESULT_GRID_STYLE = { gridArea: '1 / 1', display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '6px' };
+const COUNT_BADGE_STYLE = { position: 'absolute', top: '6px', right: '6px', padding: '1px 5px', borderRadius: '6px', backgroundColor: '#000', color: '#fff', fontSize: '11px', fontWeight: 800 };
 
 const GradeLabel = ({ grade }) => {
   const { label, color, image } = GRADE_STYLES[grade];
@@ -107,7 +108,7 @@ function GachaApp() {
   const [results, setResults] = useState([]); // 마지막 모집 결과
   const [drawId, setDrawId] = useState(0); // 모집할 때마다 카드를 새로 그려 연출 재시작
   const [revealed, setRevealed] = useState(true); // 모든 카드 공개 여부
-  const [counts, setCounts] = useState(EMPTY_COUNTS); // 등급별 누적 개수 (공개 전 결과 포함)
+  const [record, setRecord] = useState(() => loadRecord(GRADES)); // 사도별 뽑은 횟수 (공개 전 결과 포함)
 
   // 상태 변경은 모두 비동기 콜백 안에서만 (effect 안 동기 setState 방지)
   const loadPool = useCallback(() => {
@@ -118,6 +119,8 @@ function GachaApp() {
   }, []);
 
   useEffect(() => { loadPool(); }, [loadPool]);
+
+  useEffect(() => { saveRecord(record); }, [record]);
 
   const handleRetry = () => {
     setLoadError(false);
@@ -139,22 +142,23 @@ function GachaApp() {
     setResults(drawn);
     setDrawId(id => id + 1);
     setRevealed(false);
-    setCounts(prev => {
-      const next = { ...prev };
-      drawn.forEach(({ grade }) => { next[grade] += 1; });
-      return next;
-    });
+    setRecord(prev => addToRecord(prev, drawn));
   };
 
   const handleReset = () => {
     setResults([]);
     setRevealed(true);
-    setCounts(EMPTY_COUNTS);
+    setRecord({});
   };
 
   // 결과가 미리 보이지 않도록 공개가 끝나기 전에는 이번 모집을 통계에서 뺌
-  const shownCounts = { ...counts };
-  if (!revealed) results.forEach(({ grade }) => { shownCounts[grade] -= 1; });
+  const shownRecord = revealed ? record : addToRecord(record, results, -1);
+  // 등급 → 많이 뽑은 순 → 가나다
+  const drawnApostles = Object.entries(shownRecord)
+    .map(([name, item]) => ({ name, ...item }))
+    .sort((a, b) => GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade) || b.count - a.count || a.name.localeCompare(b.name, 'ko'));
+  const shownCounts = Object.fromEntries(GRADES.map(grade => [grade, 0]));
+  drawnApostles.forEach(({ grade, count }) => { shownCounts[grade] += count; });
   const total = GRADES.reduce((sum, grade) => sum + shownCounts[grade], 0);
 
   return (
@@ -219,6 +223,21 @@ function GachaApp() {
               </tbody>
             </table>
           </section>
+
+          {/* 사도별 뽑은 횟수 */}
+          {drawnApostles.length > 0 && (
+            <section style={PANEL_STYLE}>
+              <h2 style={{ margin: '0 0 8px', fontSize: '14px', fontWeight: 600 }}>뽑은 사도 {drawnApostles.length}명</h2>
+              <div style={RESULT_GRID_STYLE}>
+                {drawnApostles.map(({ count, ...apostle }) => (
+                  <div key={apostle.name} style={{ position: 'relative' }}>
+                    <CardFront {...apostle} />
+                    <span style={COUNT_BADGE_STYLE}>×{count.toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </main>
 
