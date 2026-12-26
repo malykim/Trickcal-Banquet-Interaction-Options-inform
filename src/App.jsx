@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Papa from 'papaparse';
-import { User, RefreshCcw, ChevronLeft, Type } from 'lucide-react';
+import { User, RefreshCcw, ChevronLeft, Type, X } from 'lucide-react';
 
 const QUESTION_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQw9qbxyj6z7z88VGTMXOtXMFU09MuE3U7ekxOToeA9axoovVZLHrJMEIQcz30rWHqLUVlToyOYvQBl/pub?gid=60685188&single=true&output=csv';
 
@@ -54,6 +54,8 @@ const TYPE_ORDER = ['공명', '순수', '냉정', '광기', '활발', '우울'];
 const typeRank = (t) => (TYPE_ORDER.includes(t) ? TYPE_ORDER.indexOf(t) : TYPE_ORDER.length);
 
 const BASE_FONT = "'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";
+
+const CLEAR_BTN_STYLE = { position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer', padding: '4px', display: 'flex' };
 
 const TYPE_COLORS = {
   '냉정': '#2563eb', '광기': '#dc2626', '활발': '#eab308', '우울': '#9333ea', '순수': '#16a34a', '기타': '#78716c',
@@ -229,6 +231,8 @@ function App() {
   const visibleLines = detailSearch ? filteredLines.filter(makeQuestionMatcher(detailSearch)) : filteredLines;
   const firstVisibleHighlightIdx = visibleLines.findIndex(line => line.question === highlightedQuestion);
 
+  const charCount = Object.values(charGroups).reduce((sum, names) => sum + names.length, 0);
+
   const jumpToGroup = (type) => {
     const el = document.getElementById(`group-${type}`);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -264,10 +268,10 @@ function App() {
         <aside style={{ width: isMobile ? '100%' : '320px', height: '100%', backgroundColor: '#fff', borderRight: isMobile ? 'none' : '4px solid #000', display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
           <div style={{ padding: isMobile ? '12px 14px' : '20px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isMobile ? '8px' : '12px' }}>
-              <h1 style={{ ...getFontStyle(true), fontSize: isMobile ? '16px' : '18px', margin: 0 }}>트릭컬 연회장 공략집</h1>
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button onClick={() => setIsHungeul(!isHungeul)} title="폰트 변경" style={{ background: '#fff', border: '2px solid #000', color: '#000', cursor: 'pointer', padding: '4px', borderRadius: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Type size={18} /></button>
-                <button onClick={handleRefresh} disabled={refreshing} title={loadError ? '새로고침 (마지막 시도 실패)' : '새로고침'} style={{ background: 'none', border: 'none', color: loadError ? '#7f1d1d' : '#fff', cursor: refreshing ? 'wait' : 'pointer', opacity: refreshing ? 0.5 : 1 }}><RefreshCcw size={20} /></button>
+              <h1 style={{ ...getFontStyle(true), fontSize: isMobile ? '16px' : '17px', margin: 0, whiteSpace: 'nowrap' }}>트릭컬 연회장 공략집</h1>
+              <div style={{ display: 'flex', gap: isMobile ? '10px' : '6px', whiteSpace: 'nowrap' }}>
+                <button onClick={() => setIsHungeul(!isHungeul)} title="폰트 변경" style={{ ...getFontStyle(), background: '#fff', border: '2px solid #000', color: '#000', cursor: 'pointer', padding: '3px 8px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px' }}><Type size={16} />{isHungeul ? '게임 폰트' : '일반 폰트'}</button>
+                <button onClick={handleRefresh} disabled={refreshing} title={loadError ? '새로고침 (마지막 시도 실패)' : '새로고침'} style={{ background: 'none', border: 'none', color: loadError ? '#7f1d1d' : '#fff', cursor: refreshing ? 'wait' : 'pointer', opacity: refreshing ? 0.5 : 1, display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', ...getFontStyle() }}><RefreshCcw size={18} />{isMobile && '새로고침'}</button>
               </div>
             </div>
 
@@ -276,7 +280,10 @@ function App() {
               <button onClick={() => { setSearchMode('dialogue'); setSearchTerm(''); }} style={{ ...getFontStyle(), flex: 1, padding: isMobile ? '6px' : '8px', background: searchMode === 'dialogue' ? '#fff' : 'transparent', color: searchMode === 'dialogue' ? '#f59e0b' : '#fff', border: searchMode === 'dialogue' ? '2px solid #000' : '2px solid #fff', borderRadius: '8px', fontSize: '14px', cursor: 'pointer' }}>💬 대사 검색</button>
             </div>
 
-            <input type="text" placeholder={searchMode === 'char' ? "사도 이름 검색..." : "대사 내용 검색..."} value={searchTerm} style={{ ...getFontStyle(), width: '100%', padding: isMobile ? '8px 10px' : '10px', borderRadius: '4px', border: '2px solid #000', outline: 'none', color: '#000', boxSizing: 'border-box', fontSize: '16px' }} onChange={(e) => setSearchTerm(e.target.value)} />
+            <div style={{ position: 'relative' }}>
+              <input type="text" placeholder={searchMode === 'char' ? "사도 이름 검색..." : "대사 내용 검색..."} value={searchTerm} style={{ ...getFontStyle(), width: '100%', padding: isMobile ? '8px 36px 8px 10px' : '10px 36px 10px 10px', borderRadius: '4px', border: '2px solid #000', outline: 'none', color: '#000', boxSizing: 'border-box', fontSize: '16px' }} onChange={(e) => setSearchTerm(e.target.value)} />
+              {searchTerm && <button onClick={() => setSearchTerm('')} title="지우기" style={CLEAR_BTN_STYLE}><X size={18} /></button>}
+            </div>
           </div>
 
           {/* 🏷️ 성격 바로가기 칩 (사도 검색 화면) */}
@@ -351,6 +358,11 @@ function App() {
               </>
             )}
           </div>
+
+          {/* 📊 하단 통계 */}
+          <div style={{ ...getFontStyle(), padding: '6px 12px', borderTop: '2px solid #000', backgroundColor: '#f3f4f6', color: '#374151', fontSize: '12px', textAlign: 'center', flexShrink: 0 }}>
+            사도 {charCount}명 · 대사 {data.length}개
+          </div>
         </aside>
       )}
       
@@ -372,7 +384,10 @@ function App() {
                 {/* 🔍 이 사도 대사 검색 */}
                 {filteredLines.length > 0 && (
                   <div style={{ padding: '10px', borderBottom: '3px solid #000', backgroundColor: '#f3f4f6' }}>
-                    <input type="text" placeholder="이 사도 대사 검색..." value={detailSearch} onChange={(e) => setDetailSearch(e.target.value)} style={{ ...getFontStyle(), width: '100%', padding: '8px 10px', borderRadius: '4px', border: '2px solid #000', outline: 'none', color: '#000', boxSizing: 'border-box', fontSize: '16px' }} />
+                    <div style={{ position: 'relative' }}>
+                      <input type="text" placeholder="이 사도 대사 검색..." value={detailSearch} onChange={(e) => setDetailSearch(e.target.value)} style={{ ...getFontStyle(), width: '100%', padding: '8px 36px 8px 10px', borderRadius: '4px', border: '2px solid #000', outline: 'none', color: '#000', boxSizing: 'border-box', fontSize: '16px' }} />
+                      {detailSearch && <button onClick={() => setDetailSearch('')} title="지우기" style={CLEAR_BTN_STYLE}><X size={18} /></button>}
+                    </div>
                   </div>
                 )}
 
@@ -425,8 +440,10 @@ function App() {
               </div>
             </div>
           ) : (
-            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', opacity: 0.1 }}>
-              <User size={150} /><p style={{ fontSize: '32px', fontWeight: '900' }}>사도를 선택해 주세요</p>
+            <div style={{ ...getFontStyle(), height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#6b7280' }}>
+              <User size={120} style={{ opacity: 0.4 }} />
+              <p style={{ ...getFontStyle(true), fontSize: '30px', margin: '16px 0 8px', color: '#374151' }}>사도를 선택해 주세요</p>
+              <p style={{ fontSize: '16px', margin: 0 }}>왼쪽 목록에서 사도를 누르거나, 대사 검색으로 질문을 찾아보세요.</p>
             </div>
           )}
         </main>
