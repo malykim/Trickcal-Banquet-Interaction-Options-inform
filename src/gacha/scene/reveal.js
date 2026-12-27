@@ -11,7 +11,9 @@ const FLIP_TIME = 640; // 계획서가 넘어가는 시간 (ms)
 const PAGE_START = 280; // 첫 뒷장이 넘어가기 시작하는 때
 const PAGE_INTERVAL = 85;
 const PAGE_TIME = 460;
-const WHITE_TIME = 420; // 빛이 화면을 다 덮는 시간
+const LIGHT_TIME = 840; // 빛이 차오르는 시간
+const TURN_TIME = 600; // 금빛에서 무지개로 바뀌는 시간
+const WHITE_TIME = 840; // 빛이 화면을 다 덮는 시간
 
 const GOLD = ['#fff3b0', '#ffd34d'];
 const RAINBOW = ['#ff7a96', '#ffb45e', '#ffe76a', '#8cec8f', '#66d2ff', '#b592ff'];
@@ -19,11 +21,11 @@ const PALE = ['#ffffff', '#fff6e2'];
 
 // 등급별 광채. hold: 서류가 다 넘어간 뒤 빛을 보여주는 시간, turn: 색이 바뀌는 때(서류가 다 넘어간 뒤 ms)
 const LIGHTS = {
-  1: { hold: 350, layers: [{ colors: PALE, tint: '#ffffff', tintAlpha: 0.16, rayAlpha: 0.34 }], sparkles: 0 },
-  2: { hold: 800, layers: [{ colors: GOLD, tint: '#ffb21c', tintAlpha: 0.62, rayAlpha: 0.66 }], sparkles: 6 },
+  1: { hold: 700, layers: [{ colors: PALE, tint: '#ffffff', tintAlpha: 0.16, rayAlpha: 0.34 }], sparkles: 0 },
+  2: { hold: 1600, layers: [{ colors: GOLD, tint: '#ffb21c', tintAlpha: 0.62, rayAlpha: 0.66 }], sparkles: 6 },
   3: {
-    hold: 1500,
-    turn: 450,
+    hold: 3000,
+    turn: 900,
     layers: [
       { colors: GOLD, tint: '#ffb21c', tintAlpha: 0.62, rayAlpha: 0.66 },
       { colors: RAINBOW, tint: '#a878ec', tintAlpha: 0.66, rayAlpha: 0.7 },
@@ -94,7 +96,7 @@ const drawRays = (ctx, { colors, rayAlpha }, alpha, time, bounds) => {
   const count = 24;
   const reach = Math.hypot(bounds.width, bounds.height);
   for (let i = 0; i < count; i++) {
-    const angle = i * 2 * Math.PI / count + time * 0.00025;
+    const angle = i * 2 * Math.PI / count + time * 0.000125;
     const spread = i % 2 ? 0.045 : 0.085;
     ctx.fillStyle = colors[i % colors.length];
     ctx.beginPath();
@@ -168,8 +170,8 @@ export const playReveal = ({ canvas, stage, images, tier, pageCount }) => new Pr
     ctx.clearRect(0, 0, width, height);
     ctx.setTransform(scale * pixelRatio, 0, 0, scale * pixelRatio, offsetX * scale * pixelRatio, offsetY * scale * pixelRatio);
 
-    const lightAlpha = easeInOut((time - lightStart) / 420);
-    const turn = light.turn ? easeInOut((time - flipEnd - light.turn) / 300) : 0;
+    const lightAlpha = easeInOut((time - lightStart) / LIGHT_TIME);
+    const turn = light.turn ? easeInOut((time - flipEnd - light.turn) / TURN_TIME) : 0;
     const layers = [[light.layers[0], lightAlpha * (1 - turn)]];
     if (turn > 0) layers.push([light.layers[1], turn]);
     layers.forEach(([layer, alpha]) => drawTint(ctx, layer, alpha, bounds));
@@ -188,11 +190,11 @@ export const playReveal = ({ canvas, stage, images, tier, pageCount }) => new Pr
 
     // 서류가 다 넘어간 뒤 빛이 커짐. 색이 바뀌는 순간에는 한 번 더 번쩍임
     const swell = easeInOut((time - flipEnd + 200) / (light.hold + 200));
-    const burst = light.turn ? Math.max(0, 1 - Math.abs(time - flipEnd - light.turn - 120) / 260) : 0;
+    const burst = light.turn ? Math.max(0, 1 - Math.abs(time - flipEnd - light.turn - 240) / 520) : 0;
     drawGlow(ctx, (tier === 1 ? 180 : 260) + swell * 120 + burst * 260, lightAlpha * (tier === 1 ? 0.7 : 0.9));
     ctx.fillStyle = '#fffbe0';
     SPARKLES.slice(0, light.sparkles).forEach(([x, y, size], i) => {
-      drawSparkle(ctx, x, y, size * clamp((time - flipEnd) / 200) * (0.55 + 0.45 * Math.sin(time * 0.009 + i * 1.9)));
+      drawSparkle(ctx, x, y, size * clamp((time - flipEnd) / 400) * (0.55 + 0.45 * Math.sin(time * 0.0045 + i * 1.9)));
     });
 
     const white = clamp((time - whiteStart) / WHITE_TIME);
