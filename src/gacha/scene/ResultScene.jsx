@@ -6,7 +6,7 @@ const NORMAL = { duration: 0.28, hit: 0.75, interval: 0.36 }; // hit: 카드가 
 const HIGH = { duration: 1.1, hit: 0.86, interval: 1.45 }; // 3성·엘다인: 크게 떠 있다가 찍힘
 const COLUMN_GAP = 6; // 카드 사이 간격 (px)
 
-const PARCHMENT_WIDTH = 'min(640px, 100vw - 12px, (100dvh - 64px) * 1.05)';
+const PARCHMENT_WIDTH = 'min(640px, 100vw - 12px, (100dvh - 90px) * 1.05)';
 const TILTS = [-1.6, 1.2, -0.8, 1.8, -1.2, 1.4, -1.8, 0.9, -1, 1.6]; // 찍힌 카드의 기울기 (도)
 
 const isHighGrade = ({ grade }) => grade === '엘다인' || grade === '3성';
@@ -57,8 +57,8 @@ const StampedCard = ({ tilt, timing, playing, children }) => {
   );
 };
 
-// renderCard: 결과 카드 앞면을 그리는 함수, onClose: 원래 화면으로 돌아가기
-const ResultScene = ({ results, renderCard, onClose }) => {
+// renderCard: 결과 카드 앞면을 그리는 함수, drawButtons: 1회·10회 모집 버튼, onClose: 원래 화면으로 돌아가기
+const ResultScene = ({ results, renderCard, drawButtons, onClose }) => {
   const [playing, setPlaying] = useState(true); // 카드가 찍히는 중
   const panelRef = useRef(null);
   const timeline = useMemo(() => getTimeline(results), [results]);
@@ -99,7 +99,11 @@ const ResultScene = ({ results, renderCard, onClose }) => {
           ))}
         </div>
       </div>
-      <button style={{ padding: '6px 14px', border: 0, borderRadius: '999px', backgroundColor: 'rgba(0, 0, 0, 0.45)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>{playing ? '화면을 누르면 한 번에 찍기' : '화면을 누르면 돌아가기'}</button>
+      {/* 카드가 다 찍히면 다시 모집 버튼 표시. 자리는 미리 잡아 화면이 밀리지 않게 함 */}
+      <div style={{ display: 'grid', alignItems: 'center', justifyItems: 'center', width: `min(420px, ${PARCHMENT_WIDTH})` }}>
+        <div onClick={e => e.stopPropagation()} style={{ gridArea: '1 / 1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', width: '100%', visibility: playing ? 'hidden' : 'visible' }}>{drawButtons}</div>
+        {playing && <button style={{ gridArea: '1 / 1', padding: '6px 14px', border: 0, borderRadius: '999px', backgroundColor: 'rgba(0, 0, 0, 0.45)', color: '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>화면을 누르면 한 번에 찍기</button>}
+      </div>
     </div>
   );
 };

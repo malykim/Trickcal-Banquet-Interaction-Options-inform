@@ -237,6 +237,14 @@ function GachaApp() {
   drawnApostles.forEach(({ grade, count }) => { shownCounts[grade] += count; });
   const total = GRADES.reduce((sum, grade) => sum + shownCounts[grade], 0);
 
+  // 메인 화면과 모집 결과 연출 화면에서 같이 씀
+  const drawButtons = (
+    <>
+      <button onClick={() => handleDraw(p => [drawOnce(p)])} disabled={!pool} style={{ ...DRAW_BUTTON_STYLE, backgroundColor: '#fff', opacity: pool ? 1 : 0.5 }}><TicketIcon count={1} />{pool ? '1회 모집' : '불러오는 중...'}</button>
+      <button onClick={() => handleDraw(drawTen)} disabled={!pool} style={{ ...DRAW_BUTTON_STYLE, backgroundColor: '#fde047', opacity: pool ? 1 : 0.5 }}><TicketIcon count={3} />{pool ? '10회 모집' : '불러오는 중...'}</button>
+    </>
+  );
+
   return (
     // cursor: 아이폰 사파리는 pointer가 아닌 빈 공간의 터치를 클릭으로 전달하지 않음
     <div onClickCapture={handleClickCapture} style={{ cursor: revealed ? 'auto' : 'pointer', display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: '#e5e7eb', color: '#000' }}>
@@ -254,8 +262,7 @@ function GachaApp() {
             </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <button onClick={() => handleDraw(p => [drawOnce(p)])} disabled={!pool} style={{ ...DRAW_BUTTON_STYLE, backgroundColor: '#fff', opacity: pool ? 1 : 0.5 }}><TicketIcon count={1} />{pool ? '1회 모집' : '불러오는 중...'}</button>
-              <button onClick={() => handleDraw(drawTen)} disabled={!pool} style={{ ...DRAW_BUTTON_STYLE, backgroundColor: '#fde047', opacity: pool ? 1 : 0.5 }}><TicketIcon count={3} />{pool ? '10회 모집' : '불러오는 중...'}</button>
+              {drawButtons}
               <button onClick={handleSceneToggle} aria-pressed={sceneOn} style={{ ...BUTTON_STYLE, gridColumn: '1 / -1', justifySelf: 'end', padding: '6px 12px', fontSize: '13px', borderWidth: '2px', borderRadius: '8px', backgroundColor: sceneOn ? '#fde047' : '#fff' }}>모집 연출 {sceneOn ? '켜짐' : '꺼짐'}</button>
             </div>
           )}
@@ -313,7 +320,7 @@ function GachaApp() {
               <button onClick={handleSkip} style={{ position: 'absolute', top: '12px', right: '12px', padding: '7px 16px', border: 0, borderRadius: '999px', backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#fff', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}>건너뛰기</button>
             </>
           ) : (
-            <ResultScene results={scene.results} renderCard={result => <CardFront {...result} />} onClose={() => setScene(null)} />
+            <ResultScene results={scene.results} renderCard={result => <CardFront {...result} />} drawButtons={drawButtons} onClose={() => setScene(null)} />
           )}
         </div>
       )}
