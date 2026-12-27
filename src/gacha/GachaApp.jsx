@@ -3,11 +3,14 @@ import { ChevronLeft, X } from 'lucide-react';
 import { fetchApostles } from './apostles.js';
 import { drawOnce, drawTen } from './gacha.js';
 import { addToRecord, loadRecord, saveRecord } from './record.js';
+import ResultScene from './scene/ResultScene.jsx';
+import StampScene from './scene/StampScene.jsx';
 
 const COST_PER_DRAW = 100; // 1회 모집 비용 (엘리프)
 const FLIP_DURATION = 0.4; // 카드 1장 뒤집는 시간 (초)
 const FLIP_START = 0.2; // 첫 카드 뒤집기 전 대기 (초)
 const FLIP_INTERVAL = 0.15; // 카드 사이 간격 (초)
+const SCENE_SETTING_KEY = 'gacha-scene'; // 연출 켜기/끄기 저장 이름
 const FALLBACK_IMG = '/daesin.webp'; // 사도 이미지 없을 때 대체 이미지
 
 const GRADE_STYLES = {
@@ -32,6 +35,15 @@ const DEFAULT_TYPE_STYLE = { border: '#78716c', background: '#f5f5f4' }; // 성�
 // 이미지 로드 실패 시 대체 이미지로 1회만 교체 (대체 이미지도 실패하면 반복하지 않음)
 const handleImgError = (e) => {
   if (!e.currentTarget.src.endsWith(FALLBACK_IMG)) e.currentTarget.src = FALLBACK_IMG;
+};
+
+// 저장이 막혔거나 저장된 값이 없으면 연출 켜짐
+const loadSceneSetting = () => {
+  try {
+    return localStorage.getItem(SCENE_SETTING_KEY) !== 'off';
+  } catch {
+    return true;
+  }
 };
 
 const PANEL_STYLE = { backgroundColor: '#fff', border: '3px solid #000', borderRadius: '12px', boxShadow: '4px 4px 0 0 #000', padding: '12px' };
@@ -66,7 +78,7 @@ const splitName = (name) => {
 // 이름 글자 크기: 기본 12px, 좁은 화면에서 가장 긴 조각이 카드 폭을 넘으면 축소
 const getNameFontSize = (parts) => {
   const units = Math.max(...parts.map(part => [...part].reduce((sum, ch) => sum + (/[가-힣]/.test(ch) ? 1 : 0.5), 0)));
-  return `min(12px, calc((20vw - 24px) / ${units * 0.87}))`; // 20vw - 24px: 화면이 좁을 때 카드 안쪽 폭, 0.87: 한글 1자 폭(em)
+  return `min(12px, calc(var(--card-width, 20vw - 24px) / ${units * 0.87}))`; // 20vw - 24px: 화면이 좁을 때 카드 안쪽 폭 (연출 화면은 --card-width로 지정), 0.87: 한글 1자 폭(em)
 };
 
 // 무지개 테두리는 border-color로 못 칠해서 바깥 배경 + 안쪽 여백으로 표현
@@ -142,6 +154,9 @@ function GachaApp() {
   const [revealed, setRevealed] = useState(true); // 모든 카드 공개 여부
   const [record, setRecord] = useState(() => loadRecord(GRADES)); // 사도별 뽑은 횟수 (공개 전 결과 포함)
   const [showDrawn, setShowDrawn] = useState(false); // 뽑은 사도 팝업 표시
+  const [sceneOn, setSceneOn] = useState(loadSceneSetting); // 모집 연출 켜기/끄기
+  const [sceneFlash, setSceneFlash] = useState(false); // 연출의 흰 빛이 걷히는 중
+  const [scene, setScene] = useState(null); // 진행 중인 연출: { step: 'stamp'(도장 찍기) | 'result'(카드 찍기), results }
 
   // 상태 변경은 모두 비동기 콜백 안에서만 (effect 안 동기 setState 방지)
   const loadPool = useCallback(() => {
@@ -172,9 +187,37 @@ function GachaApp() {
 
   const handleDraw = (drawFn) => {
     const drawn = drawFn(pool);
+    if (sceneOn) setScene({ step: 'stamp', results: drawn });
+    else showResults(drawn, false);
+  };
+
+  // 흰 빛으로 덮임 → 카드 찍기 화면. 결과는 여기서 기록해 도중에 나가도 남음
+  const handleStampDone = () => {
+    showResults(scene.results, true);
+    setSceneFlash(true);
+    setScene({ ...scene, step: 'result' });
+  };
+
+  const handleSkip = () => {
+    showResults(scene.results, true);
+    setScene(null);
+  };
+
+  const handleSceneToggle = () => {
+    const next = !sceneOn;
+    setSceneOn(next);
+    try {
+      localStorage.setItem(SCENE_SETTING_KEY, next ? 'on' : 'off');
+    } catch (err) {
+      console.warn('연출 설정 저장 실패', err);
+    }
+  };
+
+  // isRevealed: 카드를 뒤집지 않고 바로 공개할지
+  const showResults = (drawn, isRevealed) => {
     setResults(drawn);
     setDrawId(id => id + 1);
-    setRevealed(false);
+    setRevealed(isRevealed);
     setRecord(prev => addToRecord(prev, drawn));
   };
 
@@ -194,15 +237,23 @@ function GachaApp() {
   drawnApostles.forEach(({ grade, count }) => { shownCounts[grade] += count; });
   const total = GRADES.reduce((sum, grade) => sum + shownCounts[grade], 0);
 
+  // 메인 화면과 모집 결과 연출 화면에서 같이 씀
+  const drawButtons = (
+    <>
+      <button onClick={() => handleDraw(p => [drawOnce(p)])} disabled={!pool} style={{ ...DRAW_BUTTON_STYLE, backgroundColor: '#fff', opacity: pool ? 1 : 0.5 }}><TicketIcon count={1} />{pool ? '1회 모집' : '불러오는 중...'}</button>
+      <button onClick={() => handleDraw(drawTen)} disabled={!pool} style={{ ...DRAW_BUTTON_STYLE, backgroundColor: '#fde047', opacity: pool ? 1 : 0.5 }}><TicketIcon count={3} />{pool ? '10회 모집' : '불러오는 중...'}</button>
+    </>
+  );
+
   return (
     // cursor: 아이폰 사파리는 pointer가 아닌 빈 공간의 터치를 클릭으로 전달하지 않음
     <div onClickCapture={handleClickCapture} style={{ cursor: revealed ? 'auto' : 'pointer', display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: '#e5e7eb', color: '#000' }}>
-      <header style={{ position: 'relative', padding: '14px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff', textAlign: 'center', flexShrink: 0 }}>
+      <header style={{ display: scene ? 'none' : 'block', position: 'relative', padding: '14px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff', textAlign: 'center', flexShrink: 0 }}>
         <a href="/" title="연회장 공략집으로 이동" style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', padding: '4px 8px 4px 2px', border: '2px solid #000', borderRadius: '8px', backgroundColor: '#fff', color: '#000', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}><ChevronLeft size={14} />공략집</a>
         <h1 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>트릭컬 모집 시뮬레이터</h1>
       </header>
 
-      <main style={{ flex: 1, overflowY: 'auto', padding: '16px' }}>
+      <main style={{ display: scene ? 'none' : 'block', flex: 1, overflowY: 'auto', padding: '16px' }}>
         <div style={{ maxWidth: '640px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {loadError ? (
             <div style={{ ...PANEL_STYLE, textAlign: 'center', fontWeight: 600 }}>
@@ -211,8 +262,8 @@ function GachaApp() {
             </div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <button onClick={() => handleDraw(p => [drawOnce(p)])} disabled={!pool} style={{ ...DRAW_BUTTON_STYLE, backgroundColor: '#fff', opacity: pool ? 1 : 0.5 }}><TicketIcon count={1} />{pool ? '1회 모집' : '불러오는 중...'}</button>
-              <button onClick={() => handleDraw(drawTen)} disabled={!pool} style={{ ...DRAW_BUTTON_STYLE, backgroundColor: '#fde047', opacity: pool ? 1 : 0.5 }}><TicketIcon count={3} />{pool ? '10회 모집' : '불러오는 중...'}</button>
+              {drawButtons}
+              <button onClick={handleSceneToggle} aria-pressed={sceneOn} style={{ ...BUTTON_STYLE, gridColumn: '1 / -1', justifySelf: 'end', padding: '6px 12px', fontSize: '13px', borderWidth: '2px', borderRadius: '8px', backgroundColor: sceneOn ? '#fde047' : '#fff' }}>모집 연출 {sceneOn ? '켜짐' : '꺼짐'}</button>
             </div>
           )}
 
@@ -261,7 +312,21 @@ function GachaApp() {
         </div>
       </main>
 
-      <footer style={{ padding: '6px 12px', borderTop: '2px solid #000', backgroundColor: '#f3f4f6', color: '#6b7280', fontSize: '11px', textAlign: 'center', wordBreak: 'keep-all', flexShrink: 0 }}>
+      {scene && (
+        <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
+          {scene.step === 'stamp' ? (
+            <>
+              <StampScene results={scene.results} onDone={handleStampDone} />
+              <button onClick={handleSkip} style={{ position: 'absolute', top: '12px', right: '12px', padding: '7px 16px', border: 0, borderRadius: '999px', backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#fff', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}>건너뛰기</button>
+            </>
+          ) : (
+            <ResultScene results={scene.results} renderCard={result => <CardFront {...result} />} drawButtons={drawButtons} onClose={() => setScene(null)} />
+          )}
+        </div>
+      )}
+      {sceneFlash && <div className="scene-flash" onAnimationEnd={() => setSceneFlash(false)} />}
+
+      <footer style={{ position: 'relative', zIndex: 1, padding: '6px 12px', borderTop: '2px solid #000', backgroundColor: '#f3f4f6', color: '#6b7280', fontSize: '11px', textAlign: 'center', wordBreak: 'keep-all', flexShrink: 0 }}>
         본 사이트는 수익이 없는 팬 메이드 2차 창작 사이트로, <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>와 관련이 없습니다.<br />
         사용된 모든 데이터의 저작권은 <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>에 있습니다.
       </footer>
