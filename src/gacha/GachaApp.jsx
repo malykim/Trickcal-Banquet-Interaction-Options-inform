@@ -3,6 +3,7 @@ import { ChevronLeft, X } from 'lucide-react';
 import { fetchApostles } from './apostles.js';
 import { drawOnce, drawTen } from './gacha.js';
 import { addToRecord, loadRecord, saveRecord } from './record.js';
+import ResultScene from './scene/ResultScene.jsx';
 import StampScene from './scene/StampScene.jsx';
 
 const COST_PER_DRAW = 100; // 1회 모집 비용 (엘리프)
@@ -77,7 +78,7 @@ const splitName = (name) => {
 // 이름 글자 크기: 기본 12px, 좁은 화면에서 가장 긴 조각이 카드 폭을 넘으면 축소
 const getNameFontSize = (parts) => {
   const units = Math.max(...parts.map(part => [...part].reduce((sum, ch) => sum + (/[가-힣]/.test(ch) ? 1 : 0.5), 0)));
-  return `min(12px, calc((20vw - 24px) / ${units * 0.87}))`; // 20vw - 24px: 화면이 좁을 때 카드 안쪽 폭, 0.87: 한글 1자 폭(em)
+  return `min(12px, calc(var(--card-width, 20vw - 24px) / ${units * 0.87}))`; // 20vw - 24px: 화면이 좁을 때 카드 안쪽 폭 (연출 화면은 --card-width로 지정), 0.87: 한글 1자 폭(em)
 };
 
 // 무지개 테두리는 border-color로 못 칠해서 바깥 배경 + 안쪽 여백으로 표현
@@ -155,7 +156,7 @@ function GachaApp() {
   const [showDrawn, setShowDrawn] = useState(false); // 뽑은 사도 팝업 표시
   const [sceneOn, setSceneOn] = useState(loadSceneSetting); // 모집 연출 켜기/끄기
   const [sceneFlash, setSceneFlash] = useState(false); // 연출의 흰 빛이 걷히는 중
-  const [sceneResults, setSceneResults] = useState(null); // 연출 중인 모집 결과. 연출이 끝나면 결과 카드로 넘김
+  const [scene, setScene] = useState(null); // 진행 중인 연출: { step: 'stamp'(도장 찍기) | 'result'(카드 찍기), results }
 
   // 상태 변경은 모두 비동기 콜백 안에서만 (effect 안 동기 setState 방지)
   const loadPool = useCallback(() => {
@@ -186,14 +187,20 @@ function GachaApp() {
 
   const handleDraw = (drawFn) => {
     const drawn = drawFn(pool);
-    if (sceneOn) setSceneResults(drawn);
-    else showResults(drawn);
+    if (sceneOn) setScene({ step: 'stamp', results: drawn });
+    else showResults(drawn, false);
   };
 
-  const handleSceneDone = () => {
-    setSceneResults(null);
+  // 흰 빛으로 덮임 → 카드 찍기 화면. 결과는 여기서 기록해 도중에 나가도 남음
+  const handleStampDone = () => {
+    showResults(scene.results, true);
     setSceneFlash(true);
-    showResults(sceneResults);
+    setScene({ ...scene, step: 'result' });
+  };
+
+  const handleSkip = () => {
+    showResults(scene.results, true);
+    setScene(null);
   };
 
   const handleSceneToggle = () => {
@@ -206,10 +213,11 @@ function GachaApp() {
     }
   };
 
-  const showResults = (drawn) => {
+  // isRevealed: 카드를 뒤집지 않고 바로 공개할지
+  const showResults = (drawn, isRevealed) => {
     setResults(drawn);
     setDrawId(id => id + 1);
-    setRevealed(false);
+    setRevealed(isRevealed);
     setRecord(prev => addToRecord(prev, drawn));
   };
 
@@ -232,12 +240,12 @@ function GachaApp() {
   return (
     // cursor: 아이폰 사파리는 pointer가 아닌 빈 공간의 터치를 클릭으로 전달하지 않음
     <div onClickCapture={handleClickCapture} style={{ cursor: revealed ? 'auto' : 'pointer', display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: '#e5e7eb', color: '#000' }}>
-      <header style={{ display: sceneResults ? 'none' : 'block', position: 'relative', padding: '14px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff', textAlign: 'center', flexShrink: 0 }}>
+      <header style={{ display: scene ? 'none' : 'block', position: 'relative', padding: '14px', backgroundColor: '#f59e0b', borderBottom: '4px solid #000', color: '#fff', textAlign: 'center', flexShrink: 0 }}>
         <a href="/" title="연회장 공략집으로 이동" style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', padding: '4px 8px 4px 2px', border: '2px solid #000', borderRadius: '8px', backgroundColor: '#fff', color: '#000', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}><ChevronLeft size={14} />공략집</a>
         <h1 style={{ fontSize: '18px', fontWeight: 800, margin: 0 }}>트릭컬 모집 시뮬레이터</h1>
       </header>
 
-      <main style={{ display: sceneResults ? 'none' : 'block', flex: 1, overflowY: 'auto', padding: '16px' }}>
+      <main style={{ display: scene ? 'none' : 'block', flex: 1, overflowY: 'auto', padding: '16px' }}>
         <div style={{ maxWidth: '640px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {loadError ? (
             <div style={{ ...PANEL_STYLE, textAlign: 'center', fontWeight: 600 }}>
@@ -297,7 +305,18 @@ function GachaApp() {
         </div>
       </main>
 
-      {sceneResults && <StampScene results={sceneResults} onDone={handleSceneDone} />}
+      {scene && (
+        <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
+          {scene.step === 'stamp' ? (
+            <>
+              <StampScene results={scene.results} onDone={handleStampDone} />
+              <button onClick={handleSkip} style={{ position: 'absolute', top: '12px', right: '12px', padding: '7px 16px', border: 0, borderRadius: '999px', backgroundColor: 'rgba(0, 0, 0, 0.5)', color: '#fff', fontSize: '14px', fontWeight: 700, cursor: 'pointer' }}>건너뛰기</button>
+            </>
+          ) : (
+            <ResultScene results={scene.results} renderCard={result => <CardFront {...result} />} onClose={() => setScene(null)} />
+          )}
+        </div>
+      )}
       {sceneFlash && <div className="scene-flash" onAnimationEnd={() => setSceneFlash(false)} />}
 
       <footer style={{ position: 'relative', zIndex: 1, padding: '6px 12px', borderTop: '2px solid #000', backgroundColor: '#f3f4f6', color: '#6b7280', fontSize: '11px', textAlign: 'center', wordBreak: 'keep-all', flexShrink: 0 }}>

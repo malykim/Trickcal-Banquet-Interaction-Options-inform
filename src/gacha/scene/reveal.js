@@ -208,6 +208,10 @@ export const playReveal = ({ canvas, stage, images, tier, pageCount }) => new Pr
   };
 
   const tick = (now) => {
+    if (!canvas.isConnected) { // 건너뛰기로 화면이 사라짐
+      resolve();
+      return;
+    }
     startTime ??= now;
     const time = now - startTime;
     // 느린 기기에서는 캔버스 해상도를 낮춰 끊김을 줄임

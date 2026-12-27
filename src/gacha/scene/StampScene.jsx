@@ -19,7 +19,7 @@ const STAMP_POS = { x: -177, y: 172 }; // 인주 위 옥새가 도장란에 찍�
 const LIFT = 45; // 들었을 때 뜨는 높이
 const DROP_RANGE = 100; // 찍히는 위치에서 이만큼 가까이 놓으면 찍힘
 
-const SCENE_IMAGES = [DESK, INK.src, PAD.src, SEAL.src, MARK.src, getPaper(1).src, getPaper(10).src, PAGE];
+const SCENE_IMAGES = [DESK, INK.src, PAD.src, SEAL.src, MARK.src, getPaper(1).src, getPaper(10).src, PAGE, '/gacha/scene/parchment.webp'];
 
 const placeStyle = ({ x, y, width, height }) => ({
   position: 'absolute',
@@ -56,17 +56,22 @@ const StampScene = ({ results, onDone }) => {
   const burstRef = useRef(null);
   const canvasRef = useRef(null);
   const imagesRef = useRef({}); // { 주소: 그림 }. 불러온 그림만 들어 있음
+  const mountedRef = useRef(false); // 건너뛰기로 화면이 사라졌는지 확인
   const dragRef = useRef(null); // { pointerId, startX, startY, x, y }
 
   useEffect(() => {
     let active = true;
+    mountedRef.current = true;
     // 일부 그림을 못 불러와도 모집은 진행되도록 실패를 무시
     Promise.allSettled(SCENE_IMAGES.map(loadImage)).then((loaded) => {
       if (!active) return;
       imagesRef.current = Object.fromEntries(SCENE_IMAGES.map((src, i) => [src, loaded[i].value]));
       setReady(true);
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      mountedRef.current = false;
+    };
   }, []);
 
   // 옥새와 그림자를 옮김. lift: 0(바닥) ~ 1(들림)
@@ -105,9 +110,9 @@ const StampScene = ({ results, onDone }) => {
         pageCount: count === 1 ? 4 : 7,
       });
     } catch (err) {
-      console.error(err); // 연출이 실패해도 모집 결과는 보여줌
+      if (mountedRef.current) console.error(err); // 연출이 실패해도 모집 결과는 보여줌
     }
-    onDone();
+    if (mountedRef.current) onDone();
   };
 
   const handlePointerDown = (e) => {

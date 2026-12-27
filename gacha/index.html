@@ -42,6 +42,36 @@
         to { opacity: 0; }
       }
       .scene-flash { position: fixed; inset: 0; background: #fff; pointer-events: none; animation: scene-flash 1.2s ease-out forwards; }
+      /* 연출: 카드가 도장처럼 찍힘. --stamp-hover: 떠 있을 때 크기 */
+      @keyframes card-stamp {
+        from { opacity: 0; transform: translateY(-30%) scale(var(--stamp-hover)) rotate(8deg); animation-timing-function: cubic-bezier(0.5, 0, 1, 0.8); }
+        30% { opacity: 1; }
+        75% { transform: scale(0.94) rotate(0deg); animation-timing-function: ease-out; }
+      }
+      @keyframes card-stamp-high {
+        from { opacity: 0; transform: translateY(-20%) scale(2.6) rotate(10deg); animation-timing-function: ease-out; }
+        25% { opacity: 1; transform: translateY(-14%) scale(var(--stamp-hover)) rotate(6deg); animation-timing-function: linear; }
+        72% { transform: translateY(-18%) scale(calc(var(--stamp-hover) + 0.12)) rotate(7deg); animation-timing-function: cubic-bezier(0.7, 0, 1, 0.7); }
+        86% { transform: scale(0.9) rotate(0deg); animation-timing-function: ease-out; }
+      }
+      @keyframes stamp-burst {
+        from { opacity: 1; transform: scale(0.75); }
+        to { opacity: 0; transform: scale(1.25); }
+      }
+      @keyframes stamp-appear {
+        from { opacity: 0; }
+      }
+      @keyframes stamp-glow {
+        from { transform: scale(1); }
+        to { transform: scale(1.06); }
+      }
+      @keyframes stamp-sparkle {
+        0%, 100% { opacity: 0; transform: scale(0.3); }
+        50% { opacity: 1; transform: scale(1); }
+      }
+      .stamp-burst { position: absolute; left: -45%; top: 50%; width: 190%; aspect-ratio: 1; margin-top: -95%; opacity: 0; pointer-events: none; animation: stamp-burst 0.4s ease-out forwards; }
+      .stamp-rainbow { position: absolute; z-index: -1; inset: -9px; border-radius: 16px; background: conic-gradient(#ff7a96, #ffb45e, #ffe76a, #8cec8f, #66d2ff, #b592ff, #ff7a96); filter: blur(6px); animation: stamp-appear 0.25s both, stamp-glow 1.1s ease-in-out infinite alternate; }
+      .stamp-sparkle { position: absolute; z-index: 1; opacity: 0; pointer-events: none; animation: stamp-sparkle 1.6s ease-in-out infinite; }
       .stamp-hint { animation: stamp-hint 0.7s ease-in-out infinite alternate; }
       /* 폰: 이름 길이와 관계없이 카드 높이가 같도록 이름 자리를 두 줄로 고정 */
       @media (max-width: 600px) {
