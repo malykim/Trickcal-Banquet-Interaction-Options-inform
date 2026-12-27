@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { playReveal } from './reveal.js';
 
 // 무대 좌표: 폭 600 × 높이 700. 그림 위치와 크기는 모두 이 단위로 적고 %로 바꿔 배치
 const STAGE = { width: 600, height: 700 };
@@ -10,6 +11,7 @@ const PAD = { src: '/gacha/scene/pad.webp', x: 430, y: 344, width: 180, height: 
 const SEAL = { src: '/gacha/scene/seal.webp', x: 435, y: 167, width: 170, height: 240 };
 const MARK = { src: '/gacha/scene/mark.webp', x: 258.5, y: 456.5, width: 150, height: 130 };
 const getPaper = (count) => ({ src: `/gacha/scene/paper-${count}.webp`, x: 30, y: 50, width: 450, height: 640 });
+const PAGE = '/gacha/scene/page.webp'; // 계획서 뒷장
 const SLOT = { x: 281, y: 454, width: 126, height: 126 }; // 계획서의 도장란
 const SHADOW = { x: 458, y: 360, width: 124, height: 38 }; // 옥새 밑 그림자
 
@@ -17,7 +19,7 @@ const STAMP_POS = { x: -177, y: 172 }; // 인주 위 옥새가 도장란에 찍�
 const LIFT = 45; // 들었을 때 뜨는 높이
 const DROP_RANGE = 100; // 찍히는 위치에서 이만큼 가까이 놓으면 찍힘
 
-const SCENE_IMAGES = [DESK, INK.src, PAD.src, SEAL.src, MARK.src, getPaper(1).src, getPaper(10).src];
+const SCENE_IMAGES = [DESK, INK.src, PAD.src, SEAL.src, MARK.src, getPaper(1).src, getPaper(10).src, PAGE];
 
 const placeStyle = ({ x, y, width, height }) => ({
   position: 'absolute',
@@ -35,11 +37,16 @@ const Sprite = ({ image }) => <img src={image.src} alt="" draggable={false} styl
 const loadImage = (src) => {
   const img = new Image();
   img.src = src;
-  return img.decode();
+  return img.decode().then(() => img);
 };
 
-// 계획서에 옥새를 끌어다 찍는 연출. count: 모집 인원(1 또는 10), onDone: 연출이 끝나면 호출
-const StampScene = ({ count, onDone }) => {
+// 광채 등급: 뽑은 사도 중 가장 높은 성급 (엘다인은 3성과 같음)
+const getLightTier = (results) => Math.max(...results.map(({ grade }) => ({ '1성': 1, '2성': 2 }[grade] || 3)));
+
+// 계획서에 옥새를 끌어다 찍고 등급별 빛이 나는 연출
+// results: 모집 결과(1명 또는 10명), onDone: 화면이 흰 빛으로 덮이면 호출
+const StampScene = ({ results, onDone }) => {
+  const count = results.length;
   const [ready, setReady] = useState(false); // 그림이 모두 준비됨
   const [phase, setPhase] = useState('idle'); // idle: 대기, drag: 끄는 중, stamp: 찍는 중
   const [stamped, setStamped] = useState(false);
@@ -47,12 +54,18 @@ const StampScene = ({ count, onDone }) => {
   const sealRef = useRef(null);
   const shadowRef = useRef(null);
   const burstRef = useRef(null);
+  const canvasRef = useRef(null);
+  const imagesRef = useRef({}); // { 주소: 그림 }. 불러온 그림만 들어 있음
   const dragRef = useRef(null); // { pointerId, startX, startY, x, y }
 
   useEffect(() => {
     let active = true;
     // 일부 그림을 못 불러와도 모집은 진행되도록 실패를 무시
-    Promise.allSettled(SCENE_IMAGES.map(loadImage)).then(() => { if (active) setReady(true); });
+    Promise.allSettled(SCENE_IMAGES.map(loadImage)).then((loaded) => {
+      if (!active) return;
+      imagesRef.current = Object.fromEntries(SCENE_IMAGES.map((src, i) => [src, loaded[i].value]));
+      setReady(true);
+    });
     return () => { active = false; };
   }, []);
 
@@ -82,9 +95,17 @@ const StampScene = ({ count, onDone }) => {
       ).finished;
       await animateSeal({ ...STAMP_POS, lift: 0 }, { ...STAMP_POS, lift: 1 }, { duration: 200, delay: 120, easing: 'ease-out' });
       await animateSeal({ ...STAMP_POS, lift: 1 }, HOME, { duration: 380, easing: 'ease-in-out' });
-      await stageRef.current.animate([{}, {}], { duration: 500 }).finished; // 찍힌 도장을 보여주는 시간
-    } catch {
-      return; // 연출 도중 화면이 사라짐
+      await stageRef.current.animate([{}, {}], { duration: 300 }).finished; // 찍힌 도장을 보여주는 시간
+      const withImage = (box) => ({ ...box, img: imagesRef.current[box.src] });
+      await playReveal({
+        canvas: canvasRef.current,
+        stage: stageRef.current,
+        images: { paper: withImage(getPaper(count)), mark: withImage(MARK), page: imagesRef.current[PAGE] },
+        tier: getLightTier(results),
+        pageCount: count === 1 ? 4 : 7,
+      });
+    } catch (err) {
+      console.error(err); // 연출이 실패해도 모집 결과는 보여줌
     }
     onDone();
   };
@@ -149,6 +170,7 @@ const StampScene = ({ count, onDone }) => {
           </div>
         </div>
       </div>
+      <canvas ref={canvasRef} aria-hidden="true" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
     </div>
   );
 };

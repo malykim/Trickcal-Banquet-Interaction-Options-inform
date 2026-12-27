@@ -154,6 +154,7 @@ function GachaApp() {
   const [record, setRecord] = useState(() => loadRecord(GRADES)); // 사도별 뽑은 횟수 (공개 전 결과 포함)
   const [showDrawn, setShowDrawn] = useState(false); // 뽑은 사도 팝업 표시
   const [sceneOn, setSceneOn] = useState(loadSceneSetting); // 모집 연출 켜기/끄기
+  const [sceneFlash, setSceneFlash] = useState(false); // 연출의 흰 빛이 걷히는 중
   const [sceneResults, setSceneResults] = useState(null); // 연출 중인 모집 결과. 연출이 끝나면 결과 카드로 넘김
 
   // 상태 변경은 모두 비동기 콜백 안에서만 (effect 안 동기 setState 방지)
@@ -191,6 +192,7 @@ function GachaApp() {
 
   const handleSceneDone = () => {
     setSceneResults(null);
+    setSceneFlash(true);
     showResults(sceneResults);
   };
 
@@ -295,9 +297,10 @@ function GachaApp() {
         </div>
       </main>
 
-      {sceneResults && <StampScene count={sceneResults.length} onDone={handleSceneDone} />}
+      {sceneResults && <StampScene results={sceneResults} onDone={handleSceneDone} />}
+      {sceneFlash && <div className="scene-flash" onAnimationEnd={() => setSceneFlash(false)} />}
 
-      <footer style={{ padding: '6px 12px', borderTop: '2px solid #000', backgroundColor: '#f3f4f6', color: '#6b7280', fontSize: '11px', textAlign: 'center', wordBreak: 'keep-all', flexShrink: 0 }}>
+      <footer style={{ position: 'relative', zIndex: 1, padding: '6px 12px', borderTop: '2px solid #000', backgroundColor: '#f3f4f6', color: '#6b7280', fontSize: '11px', textAlign: 'center', wordBreak: 'keep-all', flexShrink: 0 }}>
         본 사이트는 수익이 없는 팬 메이드 2차 창작 사이트로, <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>와 관련이 없습니다.<br />
         사용된 모든 데이터의 저작권은 <span style={{ whiteSpace: 'nowrap' }}>(주)에피드게임즈</span>에 있습니다.
       </footer>

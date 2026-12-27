@@ -36,6 +36,12 @@
         from { opacity: 0.35; }
         to { opacity: 1; }
       }
+      /* 연출: 화면을 덮은 흰 빛이 걷힘 */
+      @keyframes scene-flash {
+        from { opacity: 1; }
+        to { opacity: 0; }
+      }
+      .scene-flash { position: fixed; inset: 0; background: #fff; pointer-events: none; animation: scene-flash 0.6s ease-out forwards; }
       .stamp-hint { animation: stamp-hint 0.7s ease-in-out infinite alternate; }
       /* 폰: 이름 길이와 관계없이 카드 높이가 같도록 이름 자리를 두 줄로 고정 */
       @media (max-width: 600px) {
