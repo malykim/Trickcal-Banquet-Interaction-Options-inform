@@ -31,6 +31,12 @@
         from { transform: rotateY(180deg); }
         to { transform: rotateY(0deg); }
       }
+      /* 연출: 옥새를 옮길 방향 화살표 */
+      @keyframes stamp-hint {
+        from { opacity: 0.35; }
+        to { opacity: 1; }
+      }
+      .stamp-hint { animation: stamp-hint 0.7s ease-in-out infinite alternate; }
       /* 폰: 이름 길이와 관계없이 카드 높이가 같도록 이름 자리를 두 줄로 고정 */
       @media (max-width: 600px) {
         .apostle-name { min-height: 32px; }
