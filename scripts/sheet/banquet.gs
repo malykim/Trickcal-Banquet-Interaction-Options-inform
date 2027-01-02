@@ -87,7 +87,10 @@ function sortApostles_(list) {
   );
 }
 
-/** 목록 탭에 쓰기. 성급·성격은 바로 윗 행과 다를 때만 기입 (기존 형식 유지). */
+/**
+ * 목록 탭에 쓰기. 성급·성격은 바로 윗 행과 다를 때만 기입하고 같은 값끼리 세로 병합 (기존 형식 유지).
+ * 병합된 칸의 중간에 쓴 값은 사라지므로, 쓰기 전에 병합을 먼저 풀어야 함.
+ */
 function writeApostleList_(sorted) {
   let prevGrade = '';
   let prevType = '';
@@ -98,8 +101,21 @@ function writeApostleList_(sorted) {
     return row;
   });
   const sheet = getSheetOrThrow_(CONFIG.LIST_SHEET);
+  sheet.getRange(1, 2, sheet.getMaxRows(), 2).breakApart();
   sheet.getRange(1, 1, Math.max(sheet.getLastRow(), 1), 3).clearContent();
   sheet.getRange(1, 1, rows.length, 3).setValues(rows);
+  mergeLabelCells_(sheet, rows, 2);
+  mergeLabelCells_(sheet, rows, 3);
+}
+
+/** 값이 있는 행부터 다음 값이 나오기 전 행까지 세로 병합. column은 1부터 시작. */
+function mergeLabelCells_(sheet, rows, column) {
+  let start = 0;
+  for (let i = 1; i <= rows.length; i++) {
+    if (i < rows.length && !rows[i][column - 1]) continue;
+    if (i - start > 1) sheet.getRange(start + 1, column, i - start, 1).merge();
+    start = i;
+  }
 }
 
 /**
